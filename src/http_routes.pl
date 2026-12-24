@@ -156,7 +156,7 @@ export_file(Request) :-
     atom_concat('/exports/', File, Path),
     safe_export_name(File),
     !,
-    directory_file_path('data/exports', File, LocalPath),
+    persistence:export_path(File, LocalPath),
     http_reply_file(LocalPath, [], Request).
 export_file(Request) :-
     memberchk(path(Path), Request),
