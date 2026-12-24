@@ -96,12 +96,12 @@ issues(Issues) --> html(div(class([listing, punched]), ul(class(rows), \sequence
 
 issue(I) -->
     html(li([
-        div(class(row), [\severity(I.severity), strong(I.title), \where(I.line)]),
-        p(I.detail)
+        div(class(headline), [strong(I.title), \severity(I.severity)]),
+        p([\where(I.line), I.detail])
     ])).
 
 where(0) --> [].
-where(N) --> { atom_concat('#line-', N, Href) }, html(a(href(Href), ['line ', N])).
+where(N) --> { atom_concat('#line-', N, Href) }, html([a(href(Href), ['Line ', N]), '. ']).
 
 proven([], _, _) --> [].
 proven(Facts, Count, Href) -->

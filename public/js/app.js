@@ -113,16 +113,20 @@ const auditForm = $("[data-audit]");
 if (auditForm) {
   const answers = () => {
     const facts = {};
-    for (const input of $$("input[type=radio]:checked", auditForm)) {
+    for (const input of $$("input[type=radio]:checked:enabled", auditForm)) {
       if (input.value !== "unknown") facts[input.name] = input.value === "true";
     }
     return facts;
   };
 
   // Follow-up questions make no sense once their subject is ruled out.
+  // A disabled fieldset is neither counted here nor sent with the form.
   const follow = () => {
     const facts = answers();
-    for (const question of $$("[data-depends]", auditForm)) question.hidden = facts[question.dataset.depends] === false;
+    for (const question of $$("[data-depends]", auditForm)) {
+      question.hidden = facts[question.dataset.depends] === false;
+      question.disabled = question.hidden;
+    }
   };
   follow();
   auditForm.addEventListener("change", follow);

@@ -172,7 +172,7 @@ compare_page(Request) :-
                  description:"Put two security reports side by side: what was fixed, what is new, and what is still open."},
     [
         div(class(intro), [h1('Compare two reports'), p('Paste the address or the code of an earlier report and of a newer one.')]),
-        form([class('two section'), method(get), action('/compare')], [
+        form([class('two even section'), method(get), action('/compare')], [
             div(class(field), [label(for(before), 'Earlier report'), input([type(text), id(before), name(before), value(Before0), maxlength(200)])]),
             div(class(field), [label(for(after), 'Newer report'), input([type(text), id(after), name(after), value(After0), maxlength(200)])]),
             div(button([class(button), type(submit)], 'Compare'))
@@ -205,7 +205,7 @@ comparison(Before, After, _, _) -->
       findall(changed(Label, V1, V2),
               ( known_fact(N, Label), answer(N, F1, V1), answer(N, F2, V2), V1 \== V2 ), Changed) },
     html([
-        section(class(section), [h2(Summary), div(class('two section'), [\side('Earlier', Before, R1), \side('Newer', After, R2)])]),
+        section(class(section), [h2(Summary), div(class('two even section'), [\side('Earlier', Before, R1), \side('Newer', After, R2)])]),
         \change_list('Fixed', 'Nothing was fixed between these two.', Fixed),
         \change_list('New', 'No new findings.', New),
         \change_list('Still open', 'Nothing is left open.', Open),
@@ -230,7 +230,7 @@ change_rows([], Empty) --> !, html(p(class(soft), Empty)).
 change_rows(Ids, _) --> html(div(class(listing), ul(class(rows), \sequence(change_row, Ids)))).
 change_row(Id) -->
     { risk_title(Id, Title), once(rule(Id, Severity, _, _)), atom_concat('/rules/', Id, Href) },
-    html(li(class(row), [\severity(Severity), a(href(Href), Title)])).
+    html(li(class(headline), [a(href(Href), Title), \severity(Severity)])).
 
 changed_answers([]) --> [].
 changed_answers(Changed) -->

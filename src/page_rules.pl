@@ -40,7 +40,7 @@ topic_option(Id-Label) --> html(option(value(Id), Label)).
 rule_row(rule(Id, Severity, Topic, Title, Text)) -->
     { atom_concat('/rules/', Id, Href) },
     html(li('data-rule'(Topic), [
-        div(class(row), [a(href(Href), strong(Title)), \severity(Severity)]),
+        div(class(headline), [a(href(Href), strong(Title)), \severity(Severity)]),
         p(class(soft), Text)
     ])).
 
@@ -66,7 +66,7 @@ rule_page(Request) :-
                         description:Explanation, url:Url, inLanguage:"en",
                         isPartOf:_{'@type':"WebSite", name:"Prolog Security", url:Origin}}},
     [
-        nav('aria-label'('Breadcrumb'), p([a(href('/rules'), 'Rules'), ' / ', TopicLabel])),
+        nav([class(crumbs), 'aria-label'('Breadcrumb')], p([a(href('/rules'), 'Rules'), ' / ', TopicLabel])),
         div(class('intro stack'), [
             h1(Title),
             p([\severity(Severity), ' takes ', Penalty, ' points off the score']),
