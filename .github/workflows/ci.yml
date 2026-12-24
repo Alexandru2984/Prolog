@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The version that runs in production, pinned by digest.
+  SWIPL: swipl:9.2.9@sha256:3e4b85b16f1e269c8a3ce3d968c843aa4cd858f7ace2db49398ec9a2b113bf0f
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check scripts
+        run: |
+          shellcheck scripts/*.sh
+          for file in public/js/*.js tests/*.js; do node --check "$file"; done
+
+      - name: Prolog tests
+        run: docker run --rm --volume "$PWD:/app:ro" --workdir /app "$SWIPL" ./scripts/run_tests.sh
+
+      - name: Start the server
+        run: |
+          docker run --detach --name app --volume "$PWD:/app:ro" --workdir /app \
+            --publish 127.0.0.1:3050:3050 --env APP_HOST=0.0.0.0 \
+            "$SWIPL" swipl -q -f server.pl -- --port 3050
+          curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors \
+            http://127.0.0.1:3050/healthz
+
+      - name: Browser engine agrees with Prolog
+        run: node tests/parity.test.js http://127.0.0.1:3050
+
+      - name: Server log
+        if: failure()
+        run: docker logs app

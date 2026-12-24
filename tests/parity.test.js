@@ -3,10 +3,11 @@
 const assert = require("node:assert/strict");
 const engine = require("../public/js/engine.js");
 const base = process.argv[2] || "http://127.0.0.1:3050";
+const ROUNDS = 28; // the API allows 30 requests a minute
 
 (async () => {
   const kb = await (await fetch(`${base}/api/v1/rules`)).json();
-  for (let round = 0; round < 40; round += 1) {
+  for (let round = 0; round < ROUNDS; round += 1) {
     const facts = {};
     for (const { name } of kb.facts) {
       const pick = Math.random();
@@ -26,5 +27,5 @@ const base = process.argv[2] || "http://127.0.0.1:3050";
     const local_route = engine.shortestPath(kb, facts, "root");
     assert.equal(local_route ? local_route.length : null, routes.length ? Math.min(...routes) : null);
   }
-  console.log("40 random audits agree");
+  console.log(`${ROUNDS} random audits agree`);
 })().catch((error) => { console.error(error.message); process.exit(1); });

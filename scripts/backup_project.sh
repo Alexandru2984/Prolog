@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="/home/micu/prolog"
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP_DIR="$APP_DIR/data/backups"
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 OUT="$BACKUP_DIR/prolog-security-$STAMP.tar.gz"

@@ -136,7 +136,7 @@ test(query) :-
 test(rules) :- ok('/api/v1/rules', Reply), json(Reply, R), assertion(length(R.rules, 45)).
 test(openapi) :- ok('/api/openapi.json', Reply), json(Reply, R), assertion(R.openapi == "3.1.0").
 test(rate_limit) :-
-    forall(between(1, 60, _), post_json('/api/v1/query', _{query:"true"}, [], _)),
+    forall(between(1, 30, _), post_json('/api/v1/query', _{query:"true"}, [], _)),
     post_json('/api/v1/query', _{query:"true"}, [], reply(S, _)), assertion(S == 429).
 
 :- end_tests(api).

@@ -1,23 +1,31 @@
 [Unit]
-Description=Prolog Security Expert System
-After=network.target
+Description=Prolog Security Expert System (Avoro)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
 
 [Service]
 Type=simple
 User=micu
 Group=micu
-WorkingDirectory=/home/micu/prolog
-EnvironmentFile=/home/micu/prolog/.env
-ExecStart=/usr/bin/swipl -q -f /home/micu/prolog/server.pl -- --port ${APP_PORT}
+WorkingDirectory=/srv/canary/prolog.micutu.com/project
+EnvironmentFile=/srv/canary/prolog.micutu.com/project/.env
+ExecStart=/usr/bin/swipl -q -f /srv/canary/prolog.micutu.com/project/server.pl -- --port ${APP_PORT}
 Restart=always
 RestartSec=3
+TimeoutStopSec=20
 UMask=0077
+StandardOutput=append:/srv/canary/prolog.micutu.com/project/logs/app.log
+StandardError=append:/srv/canary/prolog.micutu.com/project/logs/app.err.log
+
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
-ProtectSystem=full
-ProtectHome=read-only
+ProtectSystem=strict
+ProtectHome=true
 ProtectClock=true
+ProtectHostname=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectKernelLogs=true
@@ -26,14 +34,18 @@ RestrictSUIDSGID=true
 RestrictRealtime=true
 RestrictNamespaces=true
 LockPersonality=true
+RemoveIPC=true
 SystemCallArchitectures=native
 CapabilityBoundingSet=
+AmbientCapabilities=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ProtectProc=invisible
 ProcSubset=pid
-ReadWritePaths=/home/micu/prolog/logs /home/micu/prolog/data
-StandardOutput=append:/home/micu/prolog/logs/app.log
-StandardError=append:/home/micu/prolog/logs/app.err.log
+ReadWritePaths=/srv/canary/prolog.micutu.com/project/logs
+ReadWritePaths=/srv/canary/prolog.micutu.com/project/data
+MemoryMax=512M
+CPUQuota=100%
+LimitNOFILE=4096
 
 [Install]
 WantedBy=multi-user.target

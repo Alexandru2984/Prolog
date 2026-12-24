@@ -22,8 +22,8 @@
 
 body(Request, Dict) :-
     client_key(Request, Client),
-    ( allow(api, Client, 60, 60) -> true
-    ; reply_problem(Request, 429, "The limit is 60 requests a minute.") ),
+    ( allow(api, Client, 30, 60) -> true
+    ; reply_problem(Request, 429, "The limit is 30 requests a minute.") ),
     ( memberchk(method(post), Request) -> true
     ; reply_problem(Request, 405, "Send a POST request with a JSON body.") ),
     ( memberchk(content_type(Type), Request), sub_atom(Type, 0, _, _, 'application/json') -> true
@@ -146,7 +146,7 @@ api_openapi(_Request) :-
     FactsRef = _{'$ref':"#/components/schemas/Facts"},
     reply_json_dict(_{
         openapi:"3.1.0",
-        info:_{title:"Prolog Security API", version:"1.0.0", description:"Rule-based security audits. No key needed; 60 requests a minute per address."},
+        info:_{title:"Prolog Security API", version:"1.0.0", description:"Rule-based security audits. No key needed; 30 requests a minute per address."},
         servers:[_{url:Origin}],
         paths:_{
             '/api/v1/audit':_{post:_{summary:"Audit a set of facts", responses:Responses,

@@ -53,7 +53,7 @@ api_page(_Request) :-
     reply_page(_{title:"API", path:"/api",
                  description:"A free JSON API for rule-based security audits: send facts, get findings with proof, a fix plan, and attack paths."},
     [
-        div(class(intro), [h1('API'), p(['Everything on this site is available as JSON, without a key. Each address may send 60 requests a minute. The full description is in ', a(href('/api/openapi.json'), 'OpenAPI format'), '.'])]),
+        div(class(intro), [h1('API'), p(['Everything on this site is available as JSON, without a key. Each address may send 30 requests a minute. The full description is in ', a(href('/api/openapi.json'), 'OpenAPI format'), '.'])]),
         div(class([listing, 'table-wrap', section]), table([
             thead(tr([th('Request'), th('Result')])),
             tbody([

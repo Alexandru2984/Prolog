@@ -1,218 +1,132 @@
-# Prolog Security Expert System
+# Prolog Security
 
-Production web application for defensive VPS, website, and self-hosted application posture analysis. Users describe server and application facts, and SWI-Prolog rules infer risks, severities, explanations, recommendations, checklist items, and a deterministic score.
+A security audit for servers and web applications that shows its reasoning. You describe a setup or paste a configuration file; SWI-Prolog rules infer the risks, prove each one from your answers, and put the fixes in order.
 
-Deployment domain: `https://prolog.micutu.com`
+Live at <https://prolog.micutu.com>. Free, no account needed.
 
-## Features
+## What it does
 
-- Dark responsive web UI with dashboard, audit form, result cards, saved report links, JSON export, and Markdown export.
-- Rule modules for SSH, Nginx, TLS, Cloudflare, app runtime, database exposure, uploads, backups, monitoring, and logging.
-- Sample profiles: generic hardened VPS, weak VPS, Django behind Nginx, Shiny/R behind Nginx, static site behind Cloudflare, and API service with uploads.
-- Public demo mode for guests and session-based admin login for live probes, exports, and API access.
-- JSON-file persistence in `data/exports/`.
-- plunit test suite.
+| Page | Purpose |
+| --- | --- |
+| `/audit` | 48 questions answered yes, no, or not sure, with a live score while you answer |
+| `/r/CODE` | The report: findings with proof, fix snippets, fix order, attack paths, and open questions. Also as `.json` and `.md` |
+| `/analyze` | Line-by-line checks of `sshd_config`, Nginx, HTTP response headers, and Docker Compose files |
+| `/rules` | The 45 rules, each with premises, reasons, a fix, and its Prolog clause |
+| `/console` | Restricted Prolog queries over the rules and an audit |
+| `/compare` | What changed between two reports |
+| `/badge/CODE.svg` | A badge with the self-assessed score |
+| `/api` | JSON API, described in `/api/openapi.json` |
+| `/probe`, `/sessions` | For the administrator: live header and certificate check, saved reports |
 
-## Stack
+Answers are not stored. They are encoded in the report address, so the link is the report. Pages work without JavaScript; the live previews need it.
 
-- SWI-Prolog HTTP server libraries
-- SWI-Prolog `html_write`, `http_dispatch`, `http_json`, and plunit
-- HTML/CSS/vanilla JavaScript
-- Nginx reverse proxy
-- Certbot SSL
-- systemd service
+## How it reasons
 
-## Folder Structure
+Facts are true, false, or unknown. An unknown fact never fires a rule and never lowers the score; the report instead shows how low the score could go and which questions matter most.
 
-- `server.pl`, `app.pl`: application entrypoints
-- `src/`: config, routes, UI rendering, rule engine, scoring, persistence, exports
-- `public/`: CSS and JavaScript
-- `tests/`: plunit tests
-- `scripts/`: helper scripts and optional SQL migration
-- `logs/`: service logs directory
-- `data/samples/`: sample profile descriptors
-- `data/exports/`: generated JSON and Markdown audit reports
-- `views/`: reserved for future template files
-
-## Environment Variables
-
-Configuration is loaded from `.env`. Never commit `.env` with real secrets.
-
-Key variables:
-
-- `APP_HOST=127.0.0.1`
-- `APP_PORT=3050`
-- `APP_ENV=production`
-- `APP_NAME=Prolog Security Expert System`
-- `DB_BACKEND=json_file`
-- `LOG_DIR=/home/micu/prolog/logs`
-- `DATA_DIR=/home/micu/prolog/data`
-- `APP_USERNAME=admin`
-- `APP_PASSWORD=<set in .env>`
-
-PostgreSQL placeholders are present in `.env`, but v1 uses JSON-file persistence to avoid provisioning production database credentials or ODBC DSNs automatically.
-
-## Rule Engine
-
-Facts are represented as Prolog terms:
+A rule is data, not code. This lets one definition drive the audit, the proofs, the fix planner, the rule pages, the console, and the browser preview:
 
 ```prolog
-ssh_password_login_enabled(true).
-ssh_port_public(true).
-cloudflare_proxy_enabled(false).
-nginx_has_hsts(false).
-app_bound_to_public_interface(true).
-postgres_publicly_exposed(false).
-has_backups(false).
-has_monitoring(true).
+rule(env_file_exposed, critical, [exposes_env_file(true)]).
 ```
 
-Rules infer values such as:
+The score starts at 100. Findings subtract 25 (critical), 15 (high), 8 (medium), 3 (low), or 0 (info). When a specific rule and a general one describe the same problem, only the specific one counts.
 
-```prolog
-risk(high, ssh_bruteforce).
-risk(critical, app_public_bind).
-risk(medium, missing_hsts).
-recommendation(disable_ssh_password_login).
-explanation(ssh_bruteforce, "SSH password login is enabled and SSH is reachable publicly.").
-```
+| Score | Posture |
+| --- | --- |
+| 90 to 100 | strong |
+| 75 to 89 | good |
+| 50 to 74 | needs attention |
+| 25 to 49 | weak |
+| 0 to 24 | critical |
 
-Combined-risk examples:
+The result is only as good as the answers and the rule set. It does not replace a professional audit.
 
-- SSH password login enabled plus public SSH gives `high` risk.
-- App bound to public interface with no reverse proxy gives `critical` risk.
-- Debug mode on a public app gives `critical` risk.
-- Uploads without extension validation gives `high` risk.
-- Public database plus weak firewall gives `critical` risk.
+## Run it
 
-## Scoring
-
-The score starts at 100 and subtracts:
-
-- `critical`: 25
-- `high`: 15
-- `medium`: 8
-- `low`: 3
-- `info`: 0
-
-The score is clamped between 0 and 100.
-
-Posture:
-
-- 90-100: `strong`
-- 75-89: `good`
-- 50-74: `needs_attention`
-- 25-49: `weak`
-- 0-24: `critical`
-
-## Run Manually
+You need SWI-Prolog 9.2 or later with its HTTP, SSL, and YAML packages.
 
 ```bash
-cd /home/micu/prolog
+cp .env.example .env && chmod 600 .env
 swipl -q -f server.pl -- --port 3050
 ```
 
-The app binds to `127.0.0.1` only. Public traffic must go through Nginx.
+The server listens on `127.0.0.1` and expects a reverse proxy that adds TLS and security headers.
+
+### Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `APP_HOST` | `127.0.0.1` | Address to listen on |
+| `APP_PORT` | `3050` | Port, unless `--port` is given |
+| `SITE_ORIGIN` | `https://prolog.micutu.com` | Origin used in canonical links, the sitemap, and badges |
+| `APP_USERNAME` | `admin` | Admin user name |
+| `APP_PASSWORD_HASH` | none | Admin password hash, preferred |
+| `APP_PASSWORD` | none | Admin password in plain text, used only when there is no hash |
+| `PUBLIC_PROBE` | `false` | Let visitors use the live site check |
+
+### Admin account
+
+Login is off until a password or a hash is set. Create a hash without leaving the password in the shell history:
+
+```bash
+read -rsp 'Password: ' P; echo
+printf '%s' "$P" | swipl -q -g "use_module(library(crypto)), read_string(user_input, _, P), crypto_password_hash(P, H), writeln(H), halt"; unset P
+```
+
+Five failed logins lock an address out for 15 minutes. Sessions end after one hour idle, or 12 hours in any case.
+
+## API
+
+```bash
+curl -s https://prolog.micutu.com/api/v1/audit \
+  -H 'Content-Type: application/json' \
+  -d '{"facts": {"public_app": true, "nginx_has_csp": false}}'
+```
+
+The endpoints are `POST /api/v1/audit`, `POST /api/v1/analyze`, `POST /api/v1/query`, and `GET /api/v1/rules`. Each address may send 30 requests a minute.
 
 ## Tests
 
 ```bash
-cd /home/micu/prolog
-swipl -q -s tests/run_tests.pl -t run_tests
+./scripts/run_tests.sh                               # Prolog units and HTTP tests on a free local port
+node tests/parity.test.js http://127.0.0.1:3050      # browser engine against a running server
 ```
 
-or:
+CI runs both in the pinned SWI-Prolog 9.2.9 image, along with ShellCheck.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/facts.pl`, `src/rules*.pl`, `src/attack_paths.pl` | The knowledge base |
+| `src/explanations.pl`, `src/recommendations.pl` | Texts, fixes, and snippets |
+| `src/audit_engine.pl`, `src/scoring.pl` | Inference, proofs, planning, and scoring |
+| `src/analyzer.pl`, `src/analyze_*.pl` | Configuration checks |
+| `src/console.pl` | The restricted query interpreter |
+| `src/net_guard.pl`, `src/target_probe.pl` | Live check limited to public addresses |
+| `src/request_guard.pl`, `src/rate_limit.pl`, `src/auth.pl` | Request limits, throttling, and login |
+| `src/page_*.pl`, `src/api.pl`, `src/html_layout.pl` | Pages and API |
+| `public/` | CSS, JavaScript, fonts, and images |
+| `data/exports/` | Reports the administrator saved; ignored by Git |
+
+To add a fact, append it to `src/facts.pl`. The order of facts is the report address format, so never reorder or remove one.
+
+## Deployment
+
+`scripts/` holds the Nginx site, its rate-limit zone, and the systemd units used in production. The service runs as `prolog-security-canary.service`:
 
 ```bash
-./scripts/run_tests.sh
+sudo systemctl restart prolog-security-canary
+curl -s http://127.0.0.1:3050/healthz
 ```
 
-## Database Notes
+Restart after every change. Rules and pages are loaded at startup, and asset addresses carry a content hash computed then.
 
-The production app currently uses JSON-file persistence. Exports are stored under `data/exports/`, ignored by Git, and protected behind admin session login because reports can contain sensitive posture information.
+Run `sudo nginx -t` before reloading Nginx. The application trusts `X-Real-IP` only from a loopback proxy.
 
-## Authentication
+## Security
 
-Guests can browse the dashboard and run demo audits that use mock data only. Guests cannot run live target probes, save reports, access exports, or call the JSON API.
+The review from December 2026 is in [docs/audits/2026-12-24-security-audit.md](docs/audits/2026-12-24-security-audit.md).
 
-Admin login is available at `/login` and uses `APP_USERNAME` / `APP_PASSWORD` from `.env`. The session cookie is named `prolog_security_session`, expires after one hour of inactivity, and is flagged by Nginx as `Secure`, `HttpOnly`, and `SameSite=Strict`.
-
-An idempotent PostgreSQL schema is provided in `scripts/migrate_db.sql` for future DB-backed sessions. Do not hardcode credentials; use `.env` and provision a dedicated database user manually.
-
-## systemd
-
-Service name:
-
-```text
-prolog-security.service
-```
-
-Expected properties:
-
-- `User=micu`
-- `WorkingDirectory=/home/micu/prolog`
-- `EnvironmentFile=/home/micu/prolog/.env`
-- Starts SWI-Prolog with `server.pl`
-- Restarts automatically
-- Binds only to `127.0.0.1`
-
-## Nginx
-
-Dedicated config path:
-
-```text
-/etc/nginx/sites-available/prolog.micutu.com
-```
-
-It proxies `prolog.micutu.com` to `http://127.0.0.1:3050` and includes:
-
-- `Host`
-- `X-Real-IP`
-- `X-Forwarded-For`
-- `X-Forwarded-Proto`
-- timeouts
-- `client_max_body_size 2M`
-
-Always run `sudo nginx -t` before reloading Nginx.
-
-## SSL
-
-Certbot is used with the Nginx plugin for:
-
-```text
-prolog.micutu.com
-```
-
-Certificate renewals should be tested with:
-
-```bash
-sudo certbot renew --dry-run
-```
-
-## Troubleshooting
-
-App not starting:
-Check `journalctl -u prolog-security.service -n 100 --no-pager` and verify SWI-Prolog can load `server.pl`.
-
-Port occupied:
-Run `./scripts/choose_port.sh 3050`, update `.env`, systemd, and Nginx, then restart only this service and reload Nginx after `nginx -t`.
-
-Nginx 502:
-Confirm `prolog-security.service` is active and listening on `127.0.0.1:3050`.
-
-Database connection failure:
-v1 does not require PostgreSQL at runtime. If you enable DB persistence later, verify credentials, database existence, ODBC packages, and network binding.
-
-Prolog module loading issues:
-Run the test command from `/home/micu/prolog` so relative module paths resolve correctly.
-
-Certbot issues:
-Verify DNS points to this VPS, Nginx config passes, and no existing server block conflicts with `prolog.micutu.com`.
-
-## Safety Notes
-
-- This is a defensive security tool only.
-- The app must not be exposed directly to the public internet.
-- Do not commit `.env`.
-- Generated reports can contain sensitive posture data and are ignored by Git.
-- The owner handles Git commit and push manually.
+The bundled Atkinson Hyperlegible fonts are under the SIL Open Font License; see `public/fonts/OFL.txt`.
