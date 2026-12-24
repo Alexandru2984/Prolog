@@ -77,6 +77,7 @@ one_language('/api/').
 one_language('/public/').
 one_language('/exports/').
 one_language('/robots.txt').
+one_language('/.well-known/').
 one_language('/sitemap.xml').
 one_language('/favicon.ico').
 one_language('/healthz').

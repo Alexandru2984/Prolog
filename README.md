@@ -60,6 +60,7 @@ The server listens on `127.0.0.1` and expects a reverse proxy that adds TLS and 
 | `APP_HOST` | `127.0.0.1` | Address to listen on |
 | `APP_PORT` | `3050` | Port, unless `--port` is given |
 | `SITE_ORIGIN` | `https://prolog.micutu.com` | Origin used in canonical links, the sitemap, and badges |
+| `SECURITY_CONTACT` | none | Contact published in `/.well-known/security.txt`, as a `mailto:` or `https:` address |
 | `APP_USERNAME` | `admin` | Admin user name |
 | `APP_PASSWORD_HASH` | none | Admin password hash, preferred |
 | `APP_PASSWORD` | none | Admin password in plain text, used only when there is no hash |
@@ -132,6 +133,8 @@ Restart after every change. Rules and pages are loaded at startup, and asset add
 Run `sudo nginx -t` before reloading Nginx. The application trusts `X-Real-IP` only from a loopback proxy.
 
 ## Security
+
+Report a vulnerability to the contact in [security.txt](https://prolog.micutu.com/.well-known/security.txt).
 
 The review from December 2026 is in [docs/audits/2026-12-24-security-audit.md](docs/audits/2026-12-24-security-audit.md).
 

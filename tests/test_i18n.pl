@@ -211,7 +211,7 @@ test(language_does_not_leak_between_requests) :-
     forall(between(1, 12, _), ( get('/ro/rules', [], Ro), assertion(reply_contains(Ro, "lang=\"ro\"")),
                                 get('/rules', [], En), assertion(reply_contains(En, "<html lang=\"en\"")) )).
 test(only_pages_have_a_prefix, [forall(member(Path, ['/ro/api/v1/rules', '/ro/public/js/app.js', '/ro/ro/audit', '/ro/healthz', '/ro/sitemap.xml',
-                                                     '/ro/exports/x.json', '/ro/robots.txt', '/rox', '/ro/../.env']))]) :-
+                                                     '/ro/exports/x.json', '/ro/robots.txt', '/ro/.well-known/security.txt', '/rox', '/ro/../.env']))]) :-
     get(Path, [], reply(Status, _)), assertion(Path-Status == Path-404).
 test(short_address) :- get('/ro', [], Reply), Reply = reply(301, _), assertion(reply_contains(Reply, "/ro/")).
 test(foreign_posts_are_refused) :-

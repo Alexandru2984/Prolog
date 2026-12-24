@@ -99,6 +99,16 @@ test(crawler_files) :-
     aggregate_all(count, xpath(DOM, //loc, _), Count),
     assertion(Count =:= 106),
     ok('/manifest.webmanifest', _), ok('/healthz', _).
+test(security_txt, [setup(setenv('SECURITY_CONTACT', 'mailto:security@example.com')), cleanup(unsetenv('SECURITY_CONTACT'))]) :-
+    ok('/.well-known/security.txt', Reply), body(Reply, Text),
+    assertion(reply_contains(Reply, "text/plain")),
+    split_string(Text, "\n", "\r", Lines),
+    assertion(memberchk("Contact: mailto:security@example.com", Lines)),
+    member(Line, Lines), string_concat("Expires: ", Expires, Line), !,
+    parse_time(Expires, iso_8601, Stamp), get_time(Now), Days is (Stamp - Now) / 86400,
+    assertion((Days > 170, Days < 365)).
+test(security_txt_needs_a_contact) :-
+    get('/.well-known/security.txt', [], reply(Status, _)), assertion(Status == 404).
 
 :- end_tests(pages).
 

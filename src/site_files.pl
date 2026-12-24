@@ -1,4 +1,4 @@
-:- module(site_files, [public_file/1, robots_txt/1, sitemap_xml/1, web_manifest/1, favicon/1]).
+:- module(site_files, [public_file/1, robots_txt/1, security_txt/1, sitemap_xml/1, web_manifest/1, favicon/1]).
 
 /** <module> Static files and what crawlers read */
 
@@ -49,6 +49,26 @@ robots_txt(_Request) :-
     format('User-agent: *~n'),
     forall(( member(Path, ['/console?', '/compare?', '/audit?']), language_path(_, Path, Local) ), format('Disallow: ~w~n', [Local])),
     format('Allow: /~n~nSitemap: ~w/sitemap.xml~n', [Origin]).
+
+%!  security_txt(+Request)
+%
+%   Where to report a vulnerability (RFC 9116).  There is no default contact, so
+%   a copy of this project never sends its reports to somebody else.
+
+security_txt(Request) :-
+    config:env_default('SECURITY_CONTACT', '', Contact),
+    (   Contact == ''
+    ->  memberchk(path(Path), Request),
+        throw(http_reply(not_found(Path)))
+    ;   site_origin(Origin),
+        get_time(Now),
+        Later is Now + 180*24*3600,
+        stamp_date_time(Later, Date, 'UTC'),
+        format_time(atom(Expires), '%FT00:00:00Z', Date),
+        format('Cache-Control: public, max-age=3600~nContent-type: text/plain; charset=UTF-8~n~n'),
+        format('Contact: ~w~nExpires: ~w~nPreferred-Languages: en, ro~nCanonical: ~w/.well-known/security.txt~n',
+               [Contact, Expires, Origin])
+    ).
 
 sitemap_xml(_Request) :-
     site_origin(Origin),

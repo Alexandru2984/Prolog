@@ -45,6 +45,7 @@
 :- http_handler('/public/', public_file, [prefix]).
 :- http_handler('/robots.txt', robots_txt, []).
 :- http_handler('/sitemap.xml', sitemap_xml, []).
+:- http_handler('/.well-known/security.txt', security_txt, []).
 :- http_handler('/manifest.webmanifest', web_manifest, []).
 :- http_handler('/favicon.ico', favicon, []).
 :- http_handler('/healthz', health, []).
