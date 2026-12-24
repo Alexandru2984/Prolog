@@ -93,6 +93,6 @@ Cookies are `SameSite=Strict`, and form posts from another origin are refused. A
 
 ## Verification
 
-- 140 Prolog unit and HTTP tests pass locally and in the pinned SWI-Prolog 9.2.9 image used by CI.
+- 160 Prolog unit and HTTP tests pass locally and in the pinned SWI-Prolog 9.2.9 image used by CI.
 - 28 random audits give the same findings, scores, and shortest attack path in the browser engine and in Prolog.
-- 16 browser scenarios (8 flows at desktop and mobile width) pass under the production Content Security Policy. They were run by hand and are not part of CI.
+- 20 browser scenarios (10 flows at desktop and mobile width) pass under the production Content Security Policy. They were run by hand and are not part of CI.

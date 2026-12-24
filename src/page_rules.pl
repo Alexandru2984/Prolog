@@ -3,6 +3,7 @@
 :- use_module(library(http/html_write)).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(views).
 :- use_module(facts).
@@ -20,18 +21,18 @@ rules_page(_Request) :-
     findall(Rule, member(_-_-Rule, Sorted), Rules),
     length(Rules, Count),
     findall(T-L, topic(T, L), Topics),
-    format(string(Description), "~w security rules for servers and web apps: SSH, HTTPS, headers, databases, Docker, and backups. Each with premises, reasons, and a fix.", [Count]),
+    tr("~w for servers and web apps: SSH, HTTPS, headers, databases, Docker, and backups. Each with premises, reasons, and a fix.", [n(Count, security_rule)], Description),
     reply_page(_{title:"Security rules", nav:rules, path:"/rules", description:Description},
     [
         div(class(intro), [
-            h1([Count, ' security rules']),
-            p('Everything the audit can conclude. Open a rule to see its premises, why it matters, and how to fix it.')
+            h1(t('~w', [n(Count, security_rule)])),
+            p(t('Everything the audit can conclude. Open a rule to see its premises, why it matters, and how to fix it.'))
         ]),
         form(['data-filter'(''), hidden(hidden), class('filter-row'), role(search)], [
-            div(class(field), [label(for(find), 'Find a rule'), input([type(search), id(find), placeholder('cookie, docker, port 5432')])]),
-            div(class(field), [label(for(topic), 'Topic'), select(id(topic), [option(value(''), 'All topics'), \sequence(topic_option, Topics)])])
+            div(class(field), [label(for(find), t('Find a rule')), input([type(search), id(find), placeholder(t('cookie, docker, port 5432'))])]),
+            div(class(field), [label(for(topic), t('Topic')), select(id(topic), [option(value(''), t('All topics')), \sequence(topic_option, Topics)])])
         ]),
-        p([class('soft section'), 'data-count'(''), 'aria-live'(polite)], [Count, ' rules']),
+        p([class('soft section'), 'data-count'(''), 'aria-live'(polite)], t('~w', [n(Count, rule)])),
         div(class([listing, punched]), ul(class(rows), \sequence(rule_row, Rules)))
     ]).
 
@@ -40,7 +41,7 @@ topic_option(Id-Label) --> html(option(value(Id), Label)).
 rule_row(rule(Id, Severity, Topic, Title, Text)) -->
     { atom_concat('/rules/', Id, Href) },
     html(li('data-rule'(Topic), [
-        div(class(headline), [a(href(Href), strong(Title)), \severity(Severity)]),
+        div(class(headline), [a(href(page(Href)), strong(Title)), \severity(Severity)]),
         p(class(soft), Text)
     ])).
 
@@ -58,30 +59,32 @@ rule_page(Request) :-
     list_to_set(Moves0, Moves),
     clause_text(Id, Severity, Conditions, Source),
     site_origin(Origin),
-    format(string(Url), "~w/rules/~w", [Origin, Id]),
+    local_path(Path, LocalPath),
+    language(Language),
+    string_concat(Origin, LocalPath, Url),
     format(string(Description), "~w ~w", [Explanation, Fix]),
     atom_string(Path, PathString),
     reply_page(_{title:Title, nav:rules, path:PathString, description:Description,
                  data:_{'@context':"https://schema.org", '@type':"TechArticle", headline:Title,
-                        description:Explanation, url:Url, inLanguage:"en",
+                        description:Explanation, url:Url, inLanguage:Language,
                         isPartOf:_{'@type':"WebSite", name:"Prolog Security", url:Origin}}},
     [
-        nav([class(crumbs), 'aria-label'('Breadcrumb')], p([a(href('/rules'), 'Rules'), ' / ', TopicLabel])),
+        nav([class(crumbs), 'aria-label'(t('Breadcrumb'))], p([a(href(page('/rules')), t('Rules')), ' / ', TopicLabel])),
         div(class('intro stack'), [
             h1(Title),
-            p([\severity(Severity), ' takes ', Penalty, ' points off the score']),
+            p([\severity(Severity), ' ', t('takes ~w off the score', [n(Penalty, point)])]),
             p([Explanation, ' ', Why])
         ]),
         div(class('two section'), [
             section(class(stack), [
-                h2('How to fix it'),
+                h2(t('How to fix it')),
                 p(Fix),
                 \rule_snippet(Action)
             ]),
             section(class(stack), [
-                h2('When it fires'),
+                h2(t('When it fires')),
                 ul(\sequence(condition, Conditions)),
-                \snippet_block(_{place:'The rule in Prolog', code:Source, scope:source}),
+                \snippet_block(_{place:t('The rule in Prolog'), code:Source, scope:source}),
                 \weakness(CWE)
             ])
         ]),
@@ -110,17 +113,17 @@ rule_snippet(_) --> [].
 weakness(none) --> !, [].
 weakness(CWE) -->
     { format(atom(Href), 'https://cwe.mitre.org/data/definitions/~w.html', [CWE]) },
-    html(p(['Catalogued as ', a([href(Href), rel(noopener)], ['CWE-', CWE]), '.'])).
+    html(p([t('Catalogued as'), ' ', a([href(Href), rel(noopener)], ['CWE-', CWE]), '.'])).
 
 moves([]) --> [].
 moves(Moves) -->
     html(section(class('section stack'), [
-        h2('What it opens up'),
-        p('In the attack graph, the same facts allow these moves:'),
+        h2(t('What it opens up')),
+        p(t('In the attack graph, the same facts allow these moves:')),
         ul(\sequence(move, Moves))
     ])).
 move(Label) --> html(li(Label)).
 
 related([]) --> [].
-related(Related) --> html(section(class('section stack'), [h2('Related rules'), ul(\sequence(related_rule, Related))])).
-related_rule(Id-Title) --> { atom_concat('/rules/', Id, Href) }, html(li(a(href(Href), Title))).
+related(Related) --> html(section(class('section stack'), [h2(t('Related rules')), ul(\sequence(related_rule, Related))])).
+related_rule(Id-Title) --> { atom_concat('/rules/', Id, Href) }, html(li(a(href(page(Href)), Title))).

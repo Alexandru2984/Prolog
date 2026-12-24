@@ -16,6 +16,7 @@
 :- use_module(test_analyzer).
 :- use_module(test_console).
 :- use_module(test_pages).
+:- use_module(test_i18n).
 
 run_tests :-
     plunit:run_tests,

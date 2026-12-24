@@ -1,6 +1,7 @@
 :- module(error_pages, [error_page/3]).
 
 :- use_module(library(http/html_write)).
+:- use_module(i18n).
 :- use_module(html_layout).
 
 %!  error_page(+Code, +Message, -HTML:string) is det.
@@ -9,8 +10,8 @@ error_page(Code, Message, HTML) :-
     title(Code, Title),
     page_html(_{title:Title, path:"/", index:false, description:Message},
               [ div(class('intro stack'), [
-                    h1(Title), p(Message),
-                    p([a(href('/'), 'Go to the start page'), ' or ', a(href('/rules'), 'browse the rules'), '.'])
+                    h1(t(Title)), p(t(Message)),
+                    p([a(href(page('/')), t('Go to the start page')), ', ', a(href(page('/rules')), t('browse the rules')), '.'])
                 ]) ],
               HTML).
 

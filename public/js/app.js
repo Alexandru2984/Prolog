@@ -2,7 +2,14 @@
 
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
-const POSTURE = { strong: "Strong", good: "Good", needs_attention: "Needs attention", weak: "Weak", critical: "Critical" };
+
+// ro.js, loaded only on Romanian pages, sets translation.  Each ~ takes the next value.
+const translation = window.translation ?? { home: "", text: {}, count: (n, one, many) => `${n} ${n === 1 ? one : many}` };
+const t = (english, ...values) => (translation.text[english] ?? english).replace(/~/g, () => values.shift());
+const count = (n, one, many) => translation.count(n, t(one), t(many));
+
+const POSTURE = { strong: t("Strong"), good: t("Good"), needs_attention: t("Needs attention"), weak: t("Weak"), critical: t("Critical") };
+const SEVERITY = { critical: t("critical"), high: t("high"), medium: t("medium"), low: t("low") };
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -28,7 +35,7 @@ if (themeButton) {
     const chosen = document.documentElement.dataset.theme;
     return chosen ? chosen === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   };
-  const label = () => { themeButton.textContent = dark() ? "Light theme" : "Dark theme"; };
+  const label = () => { themeButton.textContent = dark() ? t("Light theme") : t("Dark theme"); };
   label();
   themeButton.hidden = false;
   themeButton.addEventListener("click", () => {
@@ -49,9 +56,9 @@ for (const button of $$("[data-copy], [data-copy-from]")) {
     const before = button.textContent;
     try {
       await navigator.clipboard.writeText(text);
-      button.textContent = "Copied";
+      button.textContent = t("Copied");
     } catch (_) {
-      button.textContent = "Copying is blocked";
+      button.textContent = t("Copying is blocked");
     }
     setTimeout(() => { button.textContent = before; }, 1800);
   });
@@ -96,12 +103,12 @@ if (demo) {
       for (const input of $$("input", demo)) facts[input.name] = input.checked;
       const path = engine.shortestPath(kb, facts, "root");
       const { risks, score } = engine.audit(kb, facts);
-      const counted = `${risks.length} ${risks.length === 1 ? "finding" : "findings"}, score ${score} of 100`;
+      const counted = t("~, score ~ of 100", count(risks.length, "finding", "findings"), score);
       output.replaceChildren(
         ...(path
-          ? [el("h2", {}, path.length === 1 ? "One move to full control" : `${path.length} moves to full control`), pathNode(kb, path)]
-          : [el("h2", {}, "No way to full control from these facts"),
-             el("p", {}, risks.length ? "What is left does not chain into a takeover." : "Nothing here raises a risk.")]),
+          ? [el("h2", {}, t("~ to full control", count(path.length, "move", "moves"))), pathNode(kb, path)]
+          : [el("h2", {}, t("No way to full control from these facts")),
+             el("p", {}, risks.length ? t("What is left does not chain into a takeover.") : t("Nothing here raises a risk."))]),
         el("p", { class: "soft" }, counted));
     };
     demo.addEventListener("change", update);
@@ -136,19 +143,19 @@ if (auditForm) {
       const facts = answers();
       const { risks, score, posture } = engine.audit(kb, facts);
       const worst = engine.worstScore(kb, facts);
-      const count = Object.keys(facts).length;
-      const summary = count === 0 ? "No answers yet" : POSTURE[posture];
-      $$("[data-score]").forEach((node) => { node.textContent = count === 0 ? "–" : score; });
+      const answered = Object.keys(facts).length;
+      const summary = answered === 0 ? t("No answers yet") : POSTURE[posture];
+      $$("[data-score]").forEach((node) => { node.textContent = answered === 0 ? "–" : score; });
       $$("[data-posture]").forEach((node) => { node.textContent = summary; });
       $("[data-answered]").textContent = worst < score
-        ? `${count} of ${kb.facts.length} answered. The rest could bring it down to ${worst}.`
-        : `${count} of ${kb.facts.length} answered.`;
-      $(".live .sure").setAttribute("width", count === 0 ? 0 : worst);
+        ? t("~ of ~ answered. The rest could bring it down to ~.", answered, kb.facts.length, worst)
+        : t("~ of ~ answered.", answered, kb.facts.length);
+      $(".live .sure").setAttribute("width", answered === 0 ? 0 : worst);
       const unsure = $(".live .unsure");
       unsure.setAttribute("x", worst);
       unsure.setAttribute("width", score - worst);
       $("[data-findings]").replaceChildren(...risks.map((risk) =>
-        el("li", {}, el("span", { class: `sev ${risk.severity}` }, risk.severity), el("span", {}, risk.title))));
+        el("li", {}, el("span", { class: `sev ${risk.severity}` }, SEVERITY[risk.severity]), el("span", {}, risk.title))));
     };
     auditForm.addEventListener("change", update);
     update();
@@ -171,11 +178,11 @@ if (history) {
   const valid = /^1[A-Za-z0-9_-]{0,40}$/;
   const items = store.read(HISTORY, []).filter((item) => item && valid.test(item.code));
   if (items.length) {
-    const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+    const when = new Intl.DateTimeFormat(translation.home ? "ro" : undefined, { dateStyle: "medium", timeStyle: "short" });
     $("[data-history-list]", history).append(...items.map((item) => el("li", { class: "row" },
-      el("a", { href: `/r/${item.code}` }, when.format(item.at)),
-      el("span", {}, `Score ${item.score}`),
-      el("a", { href: `/compare?before=${item.code}&after=${items[0].code}` }, "Compare with the latest"))));
+      el("a", { href: `${translation.home}/r/${item.code}` }, when.format(item.at)),
+      el("span", {}, t("Score ~", item.score)),
+      el("a", { href: `${translation.home}/compare?before=${item.code}&after=${items[0].code}` }, t("Compare with the latest")))));
     $("[data-history-clear]", history).addEventListener("click", () => { store.write(HISTORY, []); history.hidden = true; });
     history.hidden = false;
   }
@@ -186,7 +193,7 @@ if (history) {
 const filter = $("[data-filter]");
 if (filter) {
   const rows = $$("[data-rule]");
-  const count = $("[data-count]");
+  const status = $("[data-count]");
   const search = $("input", filter);
   const topic = $("select", filter);
   const apply = () => {
@@ -197,7 +204,8 @@ if (filter) {
       row.hidden = !(words.every((word) => text.includes(word)) && (!topic.value || row.dataset.rule === topic.value));
       if (!row.hidden) shown += 1;
     }
-    count.textContent = shown === rows.length ? `${shown} rules` : `${shown} of ${rows.length} rules`;
+    const all = count(rows.length, "rule", "rules");
+    status.textContent = shown === rows.length ? all : t("~ of ~", shown, all);
   };
   filter.hidden = false;
   filter.addEventListener("input", apply);
@@ -212,6 +220,6 @@ if (file) {
   file.addEventListener("change", async () => {
     const [chosen] = file.files;
     if (chosen && chosen.size <= 65536) $("textarea").value = await chosen.text();
-    else if (chosen) alert("The file is larger than 64 KB. Paste the relevant part instead.");
+    else if (chosen) alert(t("The file is larger than 64 KB. Paste the relevant part instead."));
   });
 }

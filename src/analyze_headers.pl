@@ -1,6 +1,7 @@
 :- module(analyze_headers, [analyze_headers/2]).
 
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(library(apply)).
 :- use_module(target_probe).
 
@@ -104,7 +105,7 @@ issue(H, issue(L, Severity, Title, "Set Secure, HttpOnly, and SameSite, unless a
     ( Flags == ["SameSite"] -> Severity = low ; Severity = medium ),
     atomic_list_concat(Flags, ', ', Text),
     ( sub_string(Name, 0, 40, _, Short) -> true ; Short = Name ),
-    format(string(Title), "Cookie ~w lacks ~w", [Short, Text]).
+    tr("Cookie ~w lacks ~w", [Short, Text], Title).
 issue(H, issue(L, high, "Any site can read responses with the user's login", "Access-Control-Allow-Credentials needs an explicit list of trusted origins.")) :-
     value(H, "access-control-allow-origin", L, Origin),
     memberchk(Origin, ["*", "null"]),

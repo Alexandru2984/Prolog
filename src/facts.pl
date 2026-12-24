@@ -10,6 +10,7 @@
 ]).
 
 :- use_module(library(lists)).
+:- use_module(i18n).
 
 %!  fact(?Name, ?Group, ?Label, ?Safe, ?Hint)
 %
@@ -19,117 +20,124 @@
 %   Clause order is part of the public permalink format (see permalink.pl):
 %   append new facts at the end, never reorder or remove.
 
-fact(ssh_password_login_enabled, ssh, 'SSH password login enabled', false,
+fact(Name, Group, Label, Safe, Hint) :-
+    fact_text(Name, Group, Label0, Safe, Hint0),
+    tr(Label0, Label),
+    tr(Hint0, Hint).
+
+fact_text(ssh_password_login_enabled, ssh, 'SSH password login enabled', false,
      'PasswordAuthentication is yes, or missing, in sshd_config.').
-fact(ssh_port_public, ssh, 'SSH reachable from the public internet', false,
+fact_text(ssh_port_public, ssh, 'SSH reachable from the public internet', false,
      'Anyone can open a connection to your SSH port, without a VPN or an address allowlist.').
-fact(ssh_root_login_enabled, ssh, 'SSH root login enabled', false,
+fact_text(ssh_root_login_enabled, ssh, 'SSH root login enabled', false,
      'PermitRootLogin is yes in sshd_config.').
-fact(nginx_reverse_proxy_enabled, proxy, 'Nginx reverse proxy enabled', true,
+fact_text(nginx_reverse_proxy_enabled, proxy, 'Nginx reverse proxy enabled', true,
      'Visitors reach the application through Nginx, or a similar proxy, and never directly.').
-fact(nginx_has_hsts, proxy, 'Nginx sends HSTS', true,
+fact_text(nginx_has_hsts, proxy, 'Nginx sends HSTS', true,
      'Responses carry a Strict-Transport-Security header.').
-fact(nginx_has_csp, proxy, 'Nginx or the app sends a CSP', true,
+fact_text(nginx_has_csp, proxy, 'Nginx or the app sends a CSP', true,
      'Responses carry a Content-Security-Policy header.').
-fact(nginx_has_security_headers, proxy, 'Baseline security headers sent', true,
+fact_text(nginx_has_security_headers, proxy, 'Baseline security headers sent', true,
      'Responses carry X-Content-Type-Options and Referrer-Policy or X-Frame-Options.').
-fact(https_enabled, tls, 'HTTPS enabled', true,
+fact_text(https_enabled, tls, 'HTTPS enabled', true,
      'The site loads over https:// with a certificate browsers accept.').
-fact(tls_auto_renewal_enabled, tls, 'TLS certificates renew automatically', true,
+fact_text(tls_auto_renewal_enabled, tls, 'TLS certificates renew automatically', true,
      'Certbot, Caddy, or your provider renews certificates without you.').
-fact(tls_modern_protocols_only, tls, 'Only TLS 1.2 and 1.3 accepted', true,
+fact_text(tls_modern_protocols_only, tls, 'Only TLS 1.2 and 1.3 accepted', true,
      'ssl_protocols does not list TLSv1 or TLSv1.1.').
-fact(cloudflare_proxy_enabled, edge, 'Cloudflare proxy enabled', true,
+fact_text(cloudflare_proxy_enabled, edge, 'Cloudflare proxy enabled', true,
      'The DNS record is proxied (orange cloud).').
-fact(origin_ip_exposed, edge, 'Origin IP exposed', false,
+fact_text(origin_ip_exposed, edge, 'Origin IP exposed', false,
      'The server answers web requests that do not come through Cloudflare.').
-fact(app_bound_to_public_interface, app, 'App bound to a public interface', false,
+fact_text(app_bound_to_public_interface, app, 'App bound to a public interface', false,
      'The application listens on 0.0.0.0 or a public address instead of 127.0.0.1.').
-fact(public_app, app, 'Application is publicly reachable', neutral,
+fact_text(public_app, app, 'Application is publicly reachable', neutral,
      'Anyone on the internet can open it.').
-fact(debug_mode_enabled, app, 'Debug mode enabled', false,
+fact_text(debug_mode_enabled, app, 'Debug mode enabled', false,
      'Errors show stack traces or an interactive debugger.').
-fact(default_admin_path_enabled, app, 'Default admin path enabled', false,
+fact_text(default_admin_path_enabled, app, 'Default admin path enabled', false,
      'The admin area sits at a well-known address such as /admin or /wp-admin.').
-fact(app_has_rate_limiting, app, 'Application has rate limiting', true,
+fact_text(app_has_rate_limiting, app, 'Application has rate limiting', true,
      'Repeated requests from one client get slowed down or refused.').
-fact(database_in_use, data, 'Application uses a database', neutral,
+fact_text(database_in_use, data, 'Application uses a database', neutral,
      'PostgreSQL, MySQL, MongoDB, or similar.').
-fact(postgres_publicly_exposed, data, 'PostgreSQL publicly exposed', false,
+fact_text(postgres_publicly_exposed, data, 'PostgreSQL publicly exposed', false,
      'Port 5432 answers from the internet.').
-fact(database_requires_tls, data, 'Database requires TLS', true,
+fact_text(database_requires_tls, data, 'Database requires TLS', true,
      'The database refuses connections that are not encrypted.').
-fact(weak_firewall_posture, data, 'Firewall allows more than it should', false,
+fact_text(weak_firewall_posture, data, 'Firewall allows more than it should', false,
      'There is no firewall, or it leaves unneeded ports open.').
-fact(exposes_phpmyadmin, data, 'phpMyAdmin exposed', false,
+fact_text(exposes_phpmyadmin, data, 'phpMyAdmin exposed', false,
      'phpMyAdmin, Adminer, or a similar tool opens from the internet.').
-fact(exposes_env_file, data, '.env file exposed', false,
+fact_text(exposes_env_file, data, '.env file exposed', false,
      'Opening /.env in a browser returns the file.').
-fact(exposes_git_directory, data, '.git directory exposed', false,
+fact_text(exposes_git_directory, data, '.git directory exposed', false,
      'Opening /.git/HEAD in a browser returns the file.').
-fact(uploads_enabled, uploads, 'File uploads enabled', neutral,
+fact_text(uploads_enabled, uploads, 'File uploads enabled', neutral,
      'Users can send files to the application.').
-fact(upload_extension_validation, uploads, 'Upload types validated', true,
+fact_text(upload_extension_validation, uploads, 'Upload types validated', true,
      'The server accepts only an explicit list of file types.').
-fact(upload_size_limit, uploads, 'Upload size limited', true,
+fact_text(upload_size_limit, uploads, 'Upload size limited', true,
      'Files over a fixed size are refused.').
-fact(has_backups, backups, 'Backups configured', true,
+fact_text(has_backups, backups, 'Backups configured', true,
      'Data is copied automatically on a schedule.').
-fact(backups_tested, backups, 'Backups tested', true,
+fact_text(backups_tested, backups, 'Backups tested', true,
      'You have restored from a backup and it worked.').
-fact(has_monitoring, monitoring, 'Monitoring configured', true,
+fact_text(has_monitoring, monitoring, 'Monitoring configured', true,
      'Something tells you when the service goes down.').
-fact(has_log_rotation, monitoring, 'Log rotation configured', true,
+fact_text(has_log_rotation, monitoring, 'Log rotation configured', true,
      'Old logs are compressed and deleted on their own.').
-fact(production_service, monitoring, 'Production service', neutral,
+fact_text(production_service, monitoring, 'Production service', neutral,
      'Real users or a business depend on it.').
-fact(http_redirects_to_https, tls, 'HTTP redirects to HTTPS', true,
+fact_text(http_redirects_to_https, tls, 'HTTP redirects to HTTPS', true,
      'Opening the http:// address lands on https://.').
-fact(ssh_bruteforce_protection, ssh, 'SSH login attempts limited', true,
+fact_text(ssh_bruteforce_protection, ssh, 'SSH login attempts limited', true,
      'fail2ban, CrowdSec, or a firewall rule blocks repeated failures.').
-fact(app_runs_as_root, app, 'App runs as root', false,
+fact_text(app_runs_as_root, app, 'App runs as root', false,
      'The process runs as root, on the host or inside its container.').
-fact(admin_mfa_enabled, app, 'Admin accounts use two factors', true,
+fact_text(admin_mfa_enabled, app, 'Admin accounts use two factors', true,
      'Admins confirm a login with an app, a passkey, or a hardware key.').
-fact(session_cookies_hardened, app, 'Session cookies are Secure and HttpOnly', true,
+fact_text(session_cookies_hardened, app, 'Session cookies are Secure and HttpOnly', true,
      'The login cookie carries both flags.').
-fact(cache_publicly_exposed, data, 'Redis or similar publicly exposed', false,
+fact_text(cache_publicly_exposed, data, 'Redis or similar publicly exposed', false,
      'Redis, Memcached, MongoDB, or Elasticsearch answers from the internet.').
-fact(secrets_in_repository, data, 'Secrets committed to the repository', false,
+fact_text(secrets_in_repository, data, 'Secrets committed to the repository', false,
      'Passwords or API keys are in Git, or were in an earlier commit.').
-fact(docker_in_use, containers, 'Docker in use', neutral,
+fact_text(docker_in_use, containers, 'Docker in use', neutral,
      'Any part of the service runs in containers.').
-fact(docker_api_exposed, containers, 'Docker API reachable over the network', false,
+fact_text(docker_api_exposed, containers, 'Docker API reachable over the network', false,
      'dockerd listens on TCP port 2375 or 2376.').
-fact(docker_socket_mounted, containers, 'Docker socket mounted in a container', false,
+fact_text(docker_socket_mounted, containers, 'Docker socket mounted in a container', false,
      'A container has /var/run/docker.sock as a volume.').
-fact(containers_privileged, containers, 'Privileged containers running', false,
+fact_text(containers_privileged, containers, 'Privileged containers running', false,
      'A container uses privileged: true or --privileged.').
-fact(os_auto_updates, updates, 'System security updates install automatically', true,
+fact_text(os_auto_updates, updates, 'System security updates install automatically', true,
      'unattended-upgrades, dnf-automatic, or similar is on.').
-fact(dependency_scanning, updates, 'Dependencies checked for known flaws', true,
+fact_text(dependency_scanning, updates, 'Dependencies checked for known flaws', true,
      'Dependabot, npm audit, pip-audit, or similar runs regularly.').
-fact(backups_offsite, backups, 'Backups stored on another machine', true,
+fact_text(backups_offsite, backups, 'Backups stored on another machine', true,
      'A copy lives where an intruder on this server cannot delete it.').
-fact(sends_email, email, 'The domain sends email', neutral,
+fact_text(sends_email, email, 'The domain sends email', neutral,
      'Mail leaves with your domain in the From address.').
-fact(domain_has_dmarc, email, 'DMARC policy published', true,
+fact_text(domain_has_dmarc, email, 'DMARC policy published', true,
      'A TXT record exists at _dmarc.yourdomain.').
 
 known_fact(Name, Label) :- fact(Name, _, Label, _, _).
 
-fact_group(ssh, 'SSH access').
-fact_group(proxy, 'Reverse proxy and headers').
-fact_group(tls, 'HTTPS and certificates').
-fact_group(edge, 'Cloudflare and origin').
-fact_group(app, 'Application').
-fact_group(data, 'Data and secrets').
-fact_group(uploads, 'File uploads').
-fact_group(containers, 'Containers').
-fact_group(updates, 'Updates').
-fact_group(backups, 'Backups').
-fact_group(monitoring, 'Monitoring').
-fact_group(email, 'Email').
+fact_group(Id, Label) :- group_text(Id, Label0), tr(Label0, Label).
+
+group_text(ssh, 'SSH access').
+group_text(proxy, 'Reverse proxy and headers').
+group_text(tls, 'HTTPS and certificates').
+group_text(edge, 'Cloudflare and origin').
+group_text(app, 'Application').
+group_text(data, 'Data and secrets').
+group_text(uploads, 'File uploads').
+group_text(containers, 'Containers').
+group_text(updates, 'Updates').
+group_text(backups, 'Backups').
+group_text(monitoring, 'Monitoring').
+group_text(email, 'Email').
 
 %!  worst_value(?Name, -Value)
 %
@@ -179,7 +187,8 @@ default_facts([
 %   A profile is every safe value plus the exceptions listed for it.
 
 sample_profile(Id, Label, Facts) :-
-    profile(Id, Label, _, Exceptions),
+    profile(Id, Label0, _, Exceptions),
+    tr(Label0, Label),
     findall(Fact,
             (   fact(Name, _, _, Safe, _),
                 Exception =.. [Name, _],
@@ -191,7 +200,7 @@ sample_profile(Id, Label, Facts) :-
             ),
             Facts).
 
-profile_summary(Id, Summary) :- profile(Id, _, Summary, _).
+profile_summary(Id, Summary) :- profile(Id, _, Summary0, _), tr(Summary0, Summary).
 
 profile(generic_hardened_vps, 'Generic hardened VPS',
         'Key-only SSH, headers in place, tested backups.',
@@ -268,17 +277,17 @@ collect_facts([Name0-Value0|Rest], Seen, Facts, Problem) :-
         ->  Term =.. [Fact, Value],
             Opposite =.. [Fact, _],
             (   memberchk(Opposite, Seen)
-            ->  format(string(Problem), "~s is given more than once.", [Name]),
+            ->  tr("~w is given more than once.", [Name], Problem),
                 Facts = []
             ;   Value == unknown
             ->  collect_facts(Rest, Seen, Facts, Problem)
             ;   collect_facts(Rest, [Term|Seen], Facts, Problem)
             )
-        ;   format(string(Problem), "~s must be true, false or null.", [Name]),
+        ;   tr("~w must be true, false or null.", [Name], Problem),
             Facts = []
         )
     ;   sub_string_max(Name, 60, Short),
-        format(string(Problem), "Unknown fact: ~s.", [Short]),
+        tr("Unknown fact: ~w.", [Short], Problem),
         Facts = []
     ).
 

@@ -4,6 +4,7 @@
 :- use_module(library(http/json)).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(views).
 :- use_module(facts).
@@ -24,52 +25,56 @@ home_page(_Request) :-
             ( sample_profile(Id, Label, F), profile_summary(Id, Summary),
               facts_code(F, Code), atom_concat('/r/', Code, Href) ),
             Profiles),
+    tr("A rule-based security audit for servers and web applications that explains every conclusion.", About),
+    local_path('/', Home),
+    string_concat(Origin, Home, Url),
+    language(Language),
     reply_page(_{title:"Prolog Security: find what to fix first on your server",
                  description:"Answer questions about your server or paste a config file. A Prolog rule base finds the risks, proves each one, and puts the fixes in order. Free, no account, nothing stored.",
                  path:"/",
                  data:_{'@context':"https://schema.org", '@type':"WebApplication", name:"Prolog Security",
-                        url:Origin, applicationCategory:"SecurityApplication", operatingSystem:"Any",
-                        description:"A rule-based security audit for servers and web applications that explains every conclusion.",
+                        url:Url, inLanguage:Language, applicationCategory:"SecurityApplication", operatingSystem:"Any",
+                        description:About,
                         offers:_{'@type':"Offer", price:"0", priceCurrency:"EUR"}}},
     [
         section(class(hero), [
             div(class(intro), [
-                h1('What would an attacker try first on your server?'),
-                p('Describe your setup or paste a config file. A Prolog rule base works out the risks, shows the proof for each one, and puts the fixes in order.'),
-                p('Nothing is scanned, and your answers are not stored.'),
+                h1(t('What would an attacker try first on your server?')),
+                p(t('Describe your setup or paste a config file. A Prolog rule base works out the risks, shows the proof for each one, and puts the fixes in order.')),
+                p(t('Nothing is scanned, and your answers are not stored.')),
                 div(class(row), [
-                    a([class(button), href('/audit')], 'Start an audit'),
-                    a([class([button, quiet]), href('/analyze')], 'Check a config file')
+                    a([class(button), href(page('/audit'))], t('Start an audit')),
+                    a([class([button, quiet]), href(page('/analyze'))], t('Check a config file'))
                 ])
             ]),
             div([class([listing, punched]), 'data-demo'(FixedJson)], [
-                div(class('demo-head'), [strong('Try it on a small server'), span(class(soft), 'Switch the facts below')]),
+                div(class('demo-head'), [strong(t('Try it on a small server')), span(class(soft), t('Switch the facts below'))]),
                 ul(class([rows, 'demo-facts']), \sequence(demo_fact(Facts), DemoNames)),
                 div([class('demo-result'), 'data-demo-output'(''), 'aria-live'(polite)], [
-                    h2('2 moves to full control'),
+                    h2(t('2 moves to full control')),
                     \attack_path(Path)
                 ])
             ])
         ]),
         section(class(section), [
-            h2('What you can do here'),
+            h2(t('What you can do here')),
             ul(class('links-list'), [
-                li([a(href('/audit'), 'Audit a server'),
-                    p('Answer yes, no, or not sure. The report shows how low the score could go if the unknowns turn out badly.')]),
-                li([a(href('/analyze'), 'Check a config file'),
-                    p('Paste sshd_config, an Nginx server block, response headers, or a Compose file. Problems are marked by line.')]),
-                li([a(href('/rules'), ['Read the ', RuleCount, ' rules']),
-                    p('Each rule has its premises, the reason it matters, and a fix you can copy.')]),
-                li([a(href('/console'), 'Query the rule base'),
-                    p('Ask in Prolog: which small jobs remove a critical risk, or how the internet connects to root.')]),
-                li([a(href('/compare'), 'Compare two reports'),
-                    p('See what a week of fixing changed: solved, new, and still open.')]),
-                li([a(href('/api'), 'Use the API'),
-                    p('Send facts as JSON and get findings, a fix plan, and attack paths back.')])
+                li([a(href(page('/audit')), t('Audit a server')),
+                    p(t('Answer yes, no, or not sure. The report shows how low the score could go if the unknowns turn out badly.'))]),
+                li([a(href(page('/analyze')), t('Check a config file')),
+                    p(t('Paste sshd_config, an Nginx server block, response headers, or a Compose file. Problems are marked by line.'))]),
+                li([a(href(page('/rules')), t('Read the ~w', [n(RuleCount, rule)])),
+                    p(t('Each rule has its premises, the reason it matters, and a fix you can copy.'))]),
+                li([a(href(page('/console')), t('Query the rule base')),
+                    p(t('Ask in Prolog: which small jobs remove a critical risk, or how the internet connects to root.'))]),
+                li([a(href(page('/compare')), t('Compare two reports')),
+                    p(t('See what a week of fixing changed: solved, new, and still open.'))]),
+                li([a(href(page('/api')), t('Use the API')),
+                    p(t('Send facts as JSON and get findings, a fix plan, and attack paths back.'))])
             ])
         ]),
         section(class(section), [
-            h2('Start from an example'),
+            h2(t('Start from an example')),
             ul(class([rows, listing]), \sequence(profile_row, Profiles))
         ])
     ]).
@@ -95,4 +100,4 @@ demo_fact(Facts, Name) -->
     html(li(label([input([type(checkbox), role(switch), name(Name)|Checked]), span(Label)]))).
 
 profile_row(profile(Label, Summary, Href)) -->
-    html(li([a(href(Href), Label), p(class(soft), Summary)])).
+    html(li([a(href(page(Href)), Label), p(class(soft), Summary)])).

@@ -1,6 +1,7 @@
 :- module(analyze_compose, [analyze_compose/2]).
 
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(library(apply)).
 :- use_module(library(yaml)).
 
@@ -51,27 +52,27 @@ comment(Line) :- split_string(Line, "", " \t", [T]), string_concat("#", _, T).
 issue(S, Name, Lines, issue(Line, high, Title, "It can reach host devices and kernel settings. Remove privileged and add single capabilities if needed.")) :-
     lookup(S, privileged, true),
     line_of(Lines, Name, "privileged", Line),
-    format(string(Title), "~w runs in privileged mode", [Name]).
+    tr("~w runs in privileged mode", [Name], Title).
 issue(S, Name, Lines, issue(Line, high, Title, "Whoever controls this container controls the server. Remove the mount or use a filtering socket proxy.")) :-
     mount(S, "docker.sock", Line, Lines, Name),
-    format(string(Title), "~w can control Docker", [Name]).
+    tr("~w can control Docker", [Name], Title).
 issue(S, Name, Lines, issue(Line, high, Title, "Mount only the folders it needs, read-only where possible.")) :-
     items(S, volumes, Volume),
     volume_source(Volume, Source),
     memberchk(Source, ["/", "/etc", "/root", "/var", "/home"]),
     line_of(Lines, Name, Source, Line),
-    format(string(Title), "~w mounts ~w from the host", [Name, Source]).
+    tr("~w mounts ~w from the host", [Name, Source], Title).
 issue(S, Name, Lines, issue(Line, medium, Title, "Containers on the host network or process space lose that isolation.")) :-
     member(Key, [network_mode, pid, ipc]),
     lookup(S, Key, Value), text(Value, "host"),
     atom_string(Key, KeyText),
     line_of(Lines, Name, KeyText, Line),
-    format(string(Title), "~w shares the host ~w", [Name, Key]).
+    tr("~w shares the host ~w", [Name, Key], Title).
 issue(S, Name, Lines, issue(Line, high, Title, "This capability is close to full root on the host. Drop it.")) :-
     items(S, cap_add, Capability0), text(Capability0, Capability1), string_upper(Capability1, Capability),
     member(Bad, ["ALL", "SYS_ADMIN", "CAP_SYS_ADMIN", "SYS_PTRACE", "SYS_MODULE"]), Capability == Bad,
     line_of(Lines, Name, Capability1, Line),
-    format(string(Title), "~w adds the ~w capability", [Name, Capability]).
+    tr("~w adds the ~w capability", [Name, Capability], Title).
 issue(S, Name, Lines, issue(Line, Severity, Title, Detail)) :-
     items(S, ports, Port),
     published(Port, Host, ContainerPort, Needle),
@@ -79,11 +80,11 @@ issue(S, Name, Lines, issue(Line, Severity, Title, Detail)) :-
     line_of(Lines, Name, Needle, Line),
     (   data_port(ContainerPort, Store)
     ->  Severity = critical,
-        format(string(Title), "~w publishes ~w to every network", [Name, Store]),
+        tr("~w publishes ~w to every network", [Name, Store], Title),
         Detail = "Remove the ports entry; other services reach it by name. Docker rules also bypass ufw."
     ;   Severity = low,
-        format(string(Title), "~w publishes port ~w on every interface", [Name, ContainerPort]),
-        format(string(Detail), "Behind a reverse proxy, write 127.0.0.1:~w. Docker rules bypass ufw.", [Needle])
+        tr("~w publishes port ~w on every interface", [Name, ContainerPort], Title),
+        tr("Behind a reverse proxy, write 127.0.0.1:~w. Docker rules bypass ufw.", [Needle], Detail)
     ).
 issue(S, Name, Lines, issue(Line, medium, Title, "Move it to an env_file outside Git, or to a Docker secret.")) :-
     environment(S, Key, Value),
@@ -92,7 +93,7 @@ issue(S, Name, Lines, issue(Line, medium, Title, "Move it to an env_file outside
     \+ sub_string(Value, _, _, _, "${"),
     \+ string_concat("/run/secrets/", _, Value),
     line_of(Lines, Name, Key, Line),
-    format(string(Title), "~w has ~w written in the file", [Name, Key]).
+    tr("~w has ~w written in the file", [Name, Key], Title).
 issue(S, Name, Lines, issue(Line, low, Title, "Pin a version, so a restart never installs something new by surprise.")) :-
     lookup(S, image, Image0), text(Image0, Image),
     \+ sub_string(Image, _, _, _, "@sha256:"),
@@ -100,12 +101,12 @@ issue(S, Name, Lines, issue(Line, low, Title, "Pin a version, so a restart never
     split_string(Image, "/", "", Parts), last(Parts, Last),
     once(( \+ sub_string(Last, _, _, _, ":") ; string_concat(_, ":latest", Last) )),
     line_of(Lines, Name, "image", Line),
-    format(string(Title), "~w has no fixed image version", [Name]).
+    tr("~w has no fixed image version", [Name], Title).
 issue(S, Name, Lines, issue(Line, medium, Title, "Use an unprivileged numeric user, such as 1000:1000.")) :-
     lookup(S, user, User0), text(User0, User),
     split_string(User, ":", "", [Id|_]), memberchk(Id, ["0", "root"]),
     line_of(Lines, Name, "user", Line),
-    format(string(Title), "~w runs as root on purpose", [Name]).
+    tr("~w runs as root on purpose", [Name], Title).
 
 mount(S, Needle, Line, Lines, Name) :-
     items(S, volumes, Volume),

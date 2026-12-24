@@ -12,14 +12,18 @@ carries only that reference.
 :- use_module(library(lists)).
 :- use_module(library(random)).
 :- use_module(library(memfile)).
+:- use_module(i18n).
 :- use_module(error_pages).
 
 max_body_bytes(262144).
 
 %!  serve(+Request)
 
-serve(Request) :-
-    catch(guarded(Request), Error, translate(Error, Request)).
+serve(Request0) :-
+    (   localize_request(Request0, Request)
+    ->  catch(guarded(Request), Error, translate(Error, Request))
+    ;   reply_problem(Request0, 404, "There is no page at this address.")
+    ).
 
 guarded(Request) :-
     memberchk(method(Method), Request),
@@ -91,7 +95,8 @@ reply_problem(Request, Code, Message) :-
     problem_body(Request, Code, Message, Type, Body),
     throw(http_reply(bytes(Type, Body), [status(Code), connection(close), cache_control('no-store')])).
 
-problem_body(Request, Code, Message, Type, Body) :-
+problem_body(Request, Code, Message0, Type, Body) :-
+    tr(Message0, Message),
     (   wants_json(Request)
     ->  Type = 'application/json; charset=UTF-8',
         with_output_to(string(Text),
@@ -138,7 +143,7 @@ translate(Error, Request) :-
     memberchk(path(Path), Request),
     print_message(error, format("[~s] ~w", [Reference, Path])),
     print_message(error, Error),
-    format(string(Message), "Something failed on the server. Reference: ~s.", [Reference]),
+    tr("Something failed on the server. Reference: ~w.", [Reference], Message),
     reply_problem(Request, 500, Message).
 
 refusal(not_found(_), 404, "There is no page at this address.").

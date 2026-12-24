@@ -4,6 +4,7 @@
 :- use_module(library(http/json)).
 :- use_module(library(lists)).
 :- use_module(library(crypto)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(request_guard).
 :- use_module(rate_limit).
@@ -48,7 +49,7 @@ facts_of(Request, Body, Required, Facts) :-
 
 text_field(Request, Body, Key, Text) :-
     (   get_dict(Key, Body, Text), string(Text) -> true
-    ;   format(string(Message), "The body needs a ~w field with text.", [Key]),
+    ;   tr("The body needs a ~w field with text.", [Key], Message),
         reply_problem(Request, 400, Message)
     ).
 
@@ -58,7 +59,9 @@ api_audit(Request) :-
     audit(Facts, Result),
     facts_code(Facts, Code),
     site_origin(Origin),
-    format(string(Url), "~w/r/~w", [Origin, Code]),
+    atom_concat('/r/', Code, Path),
+    local_path(Path, LocalPath),
+    string_concat(Origin, LocalPath, Url),
     result_jsonable(Result.put(_{code:Code, url:Url}), Json),
     reply_json_dict(Json).
 
@@ -98,9 +101,11 @@ facts_object(Facts, Object) :-
 
 /* ---- The rule base as JSON ---- */
 
-:- table rules_text/1.
+%   Kept per language: the labels in it are translated.
+:- table rules_text/2.
 
-rules_text(Text) :-
+rules_text(Language, Text) :-
+    language(Language),
     rules_json(Json),
     with_output_to(string(Text), json_write_dict(current_output, Json, [width(0)])).
 
@@ -121,18 +126,20 @@ pairs(Conditions, Pairs) :-
     findall([Name, Value], ( member(C, Conditions), C =.. [Name, Value] ), Pairs).
 
 html_layout:rules_url(Url) :-
-    api:rules_version(Version),
-    atom_concat('/api/v1/rules?v=', Version, Url).
+    language(Language),
+    api:rules_version(Language, Version),
+    format(atom(Url), '/api/v1/rules?lang=~w&v=~w', [Language, Version]).
 
-:- table rules_version/1.
+:- table rules_version/2.
 
-rules_version(Version) :-
-    rules_text(Text),
+rules_version(Language, Version) :-
+    rules_text(Language, Text),
     crypto_data_hash(Text, Hash, [algorithm(sha256)]),
     sub_atom(Hash, 0, 10, _, Version).
 
 api_rules(_Request) :-
-    rules_text(Text),
+    language(Language),
+    rules_text(Language, Text),
     format('Cache-Control: public, max-age=86400~nContent-type: application/json; charset=UTF-8~n~n~s', [Text]).
 
 api_openapi(_Request) :-
@@ -146,7 +153,7 @@ api_openapi(_Request) :-
     FactsRef = _{'$ref':"#/components/schemas/Facts"},
     reply_json_dict(_{
         openapi:"3.1.0",
-        info:_{title:"Prolog Security API", version:"1.0.0", description:"Rule-based security audits. No key needed; 30 requests a minute per address."},
+        info:_{title:"Prolog Security API", version:"1.0.0", description:"Rule-based security audits. No key needed; 30 requests a minute per address. Add ?lang=ro to any address for texts in Romanian."},
         servers:[_{url:Origin}],
         paths:_{
             '/api/v1/audit':_{post:_{summary:"Audit a set of facts", responses:Responses,

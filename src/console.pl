@@ -12,6 +12,7 @@ term size.
 :- use_module(library(lists)).
 :- use_module(library(time)).
 :- use_module(library(solution_sequences)).
+:- use_module(i18n).
 :- use_module(facts).
 :- use_module(rules).
 :- use_module(scoring).
@@ -28,34 +29,42 @@ max_term_cells(1500).
 
 %!  console_predicate(?Usage, ?Meaning)
 
-console_predicate('fact(Name, Value)', 'An answer in the loaded audit.').
-console_predicate('risk(Severity, Id)', 'A finding in the loaded audit.').
-console_predicate('could_fire(Severity, Id)', 'A risk that depends on a question you have not answered.').
-console_predicate('score(N)', 'The score of the loaded audit.').
-console_predicate('rule(Id, Severity, Topic)', 'Any rule in the knowledge base.').
-console_predicate('condition(Rule, Fact, Value)', 'One premise of a rule.').
-console_predicate('supersedes(Specific, General)', 'The general rule stays silent when the specific one fires.').
-console_predicate('fixes(Action, Rule)', 'The action that removes a risk.').
-console_predicate('effort(Action, Size)', 'small, medium or large.').
-console_predicate('penalty(Severity, Points)', 'Points a severity takes off the score.').
-console_predicate('title(Rule, Text)', 'The rule in plain words.').
-console_predicate('label(Fact, Text)', 'The fact in plain words.').
-console_predicate('step(From, To, Id)', 'One move in the attack graph, possible or not.').
-console_predicate('open_step(From, To, Id)', 'A move the loaded audit allows.').
+console_predicate(Usage, Meaning) :- predicate_text(Usage, Meaning0), tr(Meaning0, Meaning).
 
-console_example('risk(critical, Id), title(Id, Title)', 'Critical findings in this audit').
-console_example('risk(S, Id), fixes(Action, Id), effort(Action, small)', 'Small jobs that remove a risk').
-console_example('condition(Rule, https_enabled, V)', 'Rules that depend on HTTPS').
-console_example('open_step(internet, X, How), open_step(X, root, Then)', 'Two moves from the internet to root').
-console_example('findall(R, rule(R, critical, _), L), length(L, N)', 'How many critical rules exist').
-console_example('rule(Id, S, _), \\+ risk(S, Id)', 'Rules this audit does not trigger').
+predicate_text('fact(Name, Value)', 'An answer in the loaded audit.').
+predicate_text('risk(Severity, Id)', 'A finding in the loaded audit.').
+predicate_text('could_fire(Severity, Id)', 'A risk that depends on a question you have not answered.').
+predicate_text('score(N)', 'The score of the loaded audit.').
+predicate_text('rule(Id, Severity, Topic)', 'Any rule in the knowledge base.').
+predicate_text('condition(Rule, Fact, Value)', 'One premise of a rule.').
+predicate_text('supersedes(Specific, General)', 'The general rule stays silent when the specific one fires.').
+predicate_text('fixes(Action, Rule)', 'The action that removes a risk.').
+predicate_text('effort(Action, Size)', 'small, medium or large.').
+predicate_text('penalty(Severity, Points)', 'Points a severity takes off the score.').
+predicate_text('title(Rule, Text)', 'The rule in plain words.').
+predicate_text('label(Fact, Text)', 'The fact in plain words.').
+predicate_text('step(From, To, Id)', 'One move in the attack graph, possible or not.').
+predicate_text('open_step(From, To, Id)', 'A move the loaded audit allows.').
+
+console_example(Query, Meaning) :- example_text(Query, Meaning0), tr(Meaning0, Meaning).
+
+example_text('risk(critical, Id), title(Id, Title)', 'Critical findings in this audit').
+example_text('risk(S, Id), fixes(Action, Id), effort(Action, small)', 'Small jobs that remove a risk').
+example_text('condition(Rule, https_enabled, V)', 'Rules that depend on HTTPS').
+example_text('open_step(internet, X, How), open_step(X, root, Then)', 'Two moves from the internet to root').
+example_text('findall(R, rule(R, critical, _), L), length(L, N)', 'How many critical rules exist').
+example_text('rule(Id, S, _), \\+ risk(S, Id)', 'Rules this audit does not trigger').
 
 %!  run_query(+Text, +Facts, -Outcome) is det.
 %
 %   Outcome is answers(ListOfBindings, more|complete) or problem(Message).
 %   Each answer is a list of Name-ValueText pairs.
 
-run_query(Text0, Facts, Outcome) :-
+run_query(Text, Facts, Outcome) :-
+    query_outcome(Text, Facts, Outcome0),
+    ( Outcome0 = problem(Message0) -> tr(Message0, Message), Outcome = problem(Message) ; Outcome = Outcome0 ).
+
+query_outcome(Text0, Facts, Outcome) :-
     text_to_string(Text0, Text1),
     tidy(Text1, Text),
     string_length(Text, Length),
@@ -85,7 +94,7 @@ tidy(Text0, Text) :-
 
 syntax_message(error(syntax_error(What), _), Message) :- !,
     ( atomic(What) -> atomic_list_concat(Words, '_', What), atomic_list_concat(Words, ' ', Plain) ; Plain = 'unreadable' ),
-    format(string(Message), "Syntax error: ~w.", [Plain]).
+    tr("Syntax error: ~w.", [Plain], Message).
 syntax_message(_, "The query could not be read.").
 
 answer(Goal, Names, Facts, Outcome) :-
@@ -127,10 +136,10 @@ error_message(time_limit_exceeded, "The query took too long. Make it more specif
 error_message(console(Message), Message) :- !.
 error_message(error(resource_error(_), _), "The query needs too much memory.") :- !.
 error_message(error(type_error(evaluable, What), _), Message) :- !,
-    format(string(Message), "~w cannot be calculated here.", [What]).
+    tr("~w cannot be calculated here.", [What], Message).
 error_message(error(Formal, _), Message) :- !,
     functor(Formal, Kind, _),
-    format(string(Message), "Prolog reported: ~w.", [Kind]).
+    tr("Prolog reported: ~w.", [Kind], Message).
 error_message(Error, _) :- throw(Error).
 
 /* ---- The interpreter ---- */
@@ -229,5 +238,5 @@ cells_list([], Left, Left).
 cells_list([A|As], Budget, Left) :- cells(A, Budget, B1), cells_list(As, B1, Left).
 
 refuse(Format, Arguments) :-
-    format(string(Message), Format, Arguments),
+    tr(Format, Arguments, Message),
     throw(console(Message)).

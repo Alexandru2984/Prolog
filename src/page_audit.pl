@@ -3,9 +3,9 @@
 :- use_module(library(http/html_write)).
 :- use_module(library(http/http_parameters)).
 :- use_module(library(http/http_client), [http_read_data/3]).
-:- use_module(library(http/http_dispatch), [http_redirect/3]).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(views).
 :- use_module(facts).
@@ -25,24 +25,24 @@ audit_page(Request) :-
                  description:"Answer yes, no, or not sure about SSH, HTTPS, headers, databases, containers, and backups. Get findings with proof, a fix order, and the ways in."},
     [
         div(class(intro), [
-            h1('Audit your server'),
-            p(['There are ', Count, ' questions. Skip what you do not know: unknown answers never count against you, but the report shows what they could hide.'])
+            h1(t('Audit your server')),
+            p(t('There are ~w. Skip what you do not know: unknown answers never count against you, but the report shows what they could hide.', [n(Count, question)]))
         ]),
         div(class('note section'), [
-            strong('Short on time? '),
-            a(href('/analyze'), 'Paste a config file'), ' and its answers are filled in, or load an example:',
+            strong(t('Short on time?')), ' ',
+            a(href(page('/analyze')), t('Paste a config file')), ' ', t('and its answers are filled in, or load an example:'),
             div(class(profiles), \sequence(profile_link, Profiles))
         ]),
-        form([class(workspace), method(post), action('/results'), 'data-audit'('')], [
+        form([class(workspace), method(post), action(page('/results')), 'data-audit'('')], [
             div([
                 \sequence(group(Facts), Groups),
                 div(class('submit-bar'), [
                     p([class('live-mini'), 'data-needs-engine'(''), hidden(hidden)],
-                      ['Score ', span('data-score'(''), ''), ', ', span('data-posture'(''), '')]),
-                    button([class(button), type(submit)], 'See the report')
+                      [t('Score'), ' ', span('data-score'(''), ''), ', ', span('data-posture'(''), '')]),
+                    button([class(button), type(submit)], t('See the report'))
                 ])
             ]),
-            aside([class('live-wrap'), 'aria-label'('Live result'), 'data-needs-engine'(''), hidden(hidden)],
+            aside([class('live-wrap'), 'aria-label'(t('Live result')), 'data-needs-engine'(''), hidden(hidden)],
                 div(class([listing, live]), [
                     div(class(score), [
                         div(class('score-line'), [ span([class('score-number'), 'data-score'('')], ''),
@@ -57,7 +57,7 @@ audit_page(Request) :-
 
 profile_link(Id-Label) -->
     { atom_concat('/audit?profile=', Id, Href) },
-    html([a(href(Href), Label), ' ']).
+    html([a(href(page(Href)), Label), ' ']).
 
 group(Facts, Id-Label) -->
     { findall(question(Name, Text, Hint), fact(Name, Id, Text, _, Hint), Questions0),
@@ -96,7 +96,7 @@ question(Facts, question(Name, Label, Hint)) -->
       ; Attributes = [class(question), id(Name)] ) },
     html(fieldset(Attributes, [
         legend([Label, span(class(hint), Hint)]),
-        div(class(answers), \sequence(answer(Name, Current), [true-'Yes', false-'No', unknown-'Not sure']))
+        div(class(answers), \sequence(answer(Name, Current), [true-t('Yes'), false-t('No'), unknown-t('Not sure')]))
     ])).
 
 answer(Name, Current, Value-Label) -->
@@ -117,6 +117,6 @@ results_handler(Request) :-
             Facts),
     facts_code(Facts, Code),
     atom_concat('/r/', Code, Location),
-    http_redirect(see_other, Location, Request).
+    redirect_to(Location, Request).
 results_handler(Request) :-
-    http_redirect(see_other, '/audit', Request).
+    redirect_to('/audit', Request).

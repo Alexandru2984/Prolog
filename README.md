@@ -2,7 +2,7 @@
 
 A security audit for servers and web applications that shows its reasoning. You describe a setup or paste a configuration file; SWI-Prolog rules infer the risks, prove each one from your answers, and put the fixes in order.
 
-Live at <https://prolog.micutu.com>. Free, no account needed.
+Live at <https://prolog.micutu.com>, and in Romanian at <https://prolog.micutu.com/ro/>. Free, no account needed.
 
 ## What it does
 
@@ -84,16 +84,17 @@ curl -s https://prolog.micutu.com/api/v1/audit \
   -d '{"facts": {"public_app": true, "nginx_has_csp": false}}'
 ```
 
-The endpoints are `POST /api/v1/audit`, `POST /api/v1/analyze`, `POST /api/v1/query`, and `GET /api/v1/rules`. Each address may send 30 requests a minute.
+The endpoints are `POST /api/v1/audit`, `POST /api/v1/analyze`, `POST /api/v1/query`, and `GET /api/v1/rules`. Each address may send 30 requests a minute. Add `?lang=ro` for texts in Romanian.
 
 ## Tests
 
 ```bash
 ./scripts/run_tests.sh                               # Prolog units and HTTP tests on a free local port
 node tests/parity.test.js http://127.0.0.1:3050      # browser engine against a running server
+node tests/translation.test.js                       # Romanian texts of the browser script
 ```
 
-CI runs both in the pinned SWI-Prolog 9.2.9 image, along with ShellCheck.
+CI runs all of them, the Prolog tests in the pinned SWI-Prolog 9.2.9 image, along with ShellCheck.
 
 ## Layout
 
@@ -107,10 +108,15 @@ CI runs both in the pinned SWI-Prolog 9.2.9 image, along with ShellCheck.
 | `src/net_guard.pl`, `src/target_probe.pl` | Live check limited to public addresses |
 | `src/request_guard.pl`, `src/rate_limit.pl`, `src/auth.pl` | Request limits, throttling, and login |
 | `src/page_*.pl`, `src/api.pl`, `src/html_layout.pl` | Pages and API |
+| `src/i18n.pl`, `src/ro_*.pl`, `public/js/ro.js` | Languages and the Romanian texts |
 | `public/` | CSS, JavaScript, fonts, and images |
 | `data/exports/` | Reports the administrator saved; ignored by Git |
 
 To add a fact, append it to `src/facts.pl`. The order of facts is the report address format, so never reorder or remove one.
+
+### Languages
+
+Every page also exists under `/ro/`. The English text in the source is the key: write `t('Fix:')` in HTML or `tr("Fix:", Text)` elsewhere, use `page('/audit')` for links between pages, and add the Romanian to `src/ro_pages.pl` or `src/ro_knowledge.pl`. The tests fail for a missing or unused translation.
 
 ## Deployment
 

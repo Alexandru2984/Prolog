@@ -29,6 +29,7 @@ jobs:
         run: |
           shellcheck scripts/*.sh
           for file in public/js/*.js tests/*.js; do node --check "$file"; done
+          node tests/translation.test.js
 
       - name: Prolog tests
         run: docker run --rm --volume "$PWD:/app:ro" --workdir /app "$SWIPL" ./scripts/run_tests.sh

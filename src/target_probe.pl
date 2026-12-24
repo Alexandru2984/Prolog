@@ -20,6 +20,7 @@ approved by net_guard; every redirect hop is validated again from scratch.
 :- use_module(library(readutil)).
 :- use_module(library(uri)).
 :- use_module(net_guard).
+:- use_module(i18n).
 
 fetch_timeout(6).
 max_redirects(2).
@@ -33,12 +34,12 @@ probe_target(Input, Facts, Observations) :-
     ->  (   resolve_public(Host, _)
         ->  probe_host(Host, Facts, Observations)
         ;   Facts = [],
-            Observations = [_{kind:error, label:"Target not reachable",
-                              value:"The name does not resolve to a public address."}]
+            Observations = [_{kind:error, label:t("Target not reachable"),
+                              value:t("The name does not resolve to a public address.")}]
         )
     ;   Facts = [],
-        Observations = [_{kind:error, label:"Invalid target",
-                          value:"Enter a public domain name or IPv4 address, such as example.com."}]
+        Observations = [_{kind:error, label:t("Invalid target"),
+                          value:t("Enter a public domain name or IPv4 address, such as example.com.")}]
     ).
 
 probe_host(Host, Facts, Observations) :-
@@ -353,27 +354,28 @@ cloudflare(Response) :-
 observations(Host, Https, Http, Observations) :-
     status_text(Https, HttpsText),
     status_text(Http, HttpText),
-    ( ( cloudflare(Https) ; cloudflare(Http) ) -> Proxy = "Detected" ; Proxy = "Not detected" ),
+    ( ( cloudflare(Https) ; cloudflare(Http) ) -> Proxy = t("Detected") ; Proxy = t("Not detected") ),
     header_summary(Https, Headers),
     certificate_text(Https, Certificate),
     Observations = [
-        _{kind:target, label:"Target", value:Host},
+        _{kind:target, label:t("Target"), value:Host},
         _{kind:https, label:"HTTPS", value:HttpsText},
         _{kind:http, label:"HTTP", value:HttpText},
-        _{kind:certificate, label:"Certificate", value:Certificate},
-        _{kind:cloudflare, label:"Cloudflare proxy", value:Proxy},
-        _{kind:headers, label:"Security headers", value:Headers}
+        _{kind:certificate, label:t("Certificate"), value:Certificate},
+        _{kind:cloudflare, label:t("Cloudflare proxy"), value:Proxy},
+        _{kind:headers, label:t("Security headers"), value:Headers}
     ].
 
 status_text(Response, Text) :-
     responded(Response),
     !,
     (   redirects_to_https(Response)
-    ->  format(string(Text), "~w, redirects to HTTPS", [Response.status])
-    ;   format(string(Text), "Status ~w", [Response.status])
+    ->  tr("~w, redirects to HTTPS", [Response.status], Text)
+    ;   tr("Status ~w", [Response.status], Text)
     ).
 status_text(Response, Text) :-
-    format(string(Text), "No response: ~w", [Response.reason]).
+    tr(Response.reason, Reason),
+    tr("No response: ~w", [Reason], Text).
 
 certificate_text(Response, Text) :-
     responded(Response),
@@ -381,12 +383,12 @@ certificate_text(Response, Text) :-
     !,
     Tls = Response.tls,
     (   Tls.problem \== "none"
-    ->  format(string(Text), "Not trusted: ~w", [Tls.problem])
+    ->  tr("Not trusted: ~w", [Tls.problem], Text)
     ;   integer(Tls.days_left)
-    ->  format(string(Text), "Valid for ~w more days", [Tls.days_left])
-    ;   Text = "Valid"
+    ->  tr("Valid for another ~w", [n(Tls.days_left, day)], Text)
+    ;   tr("Valid", Text)
     ).
-certificate_text(_, "Not checked").
+certificate_text(_, Text) :- tr("Not checked", Text).
 
 header_summary(Response, Text) :-
     findall(Label,
@@ -399,7 +401,7 @@ header_summary(Response, Text) :-
               once(header(Response, Name, _)) ),
             Labels),
     (   Labels == []
-    ->  Text = "None found"
+    ->  tr("None found", Text)
     ;   atomics_to_string(Labels, ", ", Text)
     ).
 

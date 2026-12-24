@@ -7,6 +7,7 @@ when every condition is a known fact.  Rules are plain data so that the audit,
 the proofs, the rule pages and the in-browser simulator all read the same ones.
 */
 
+:- use_module(i18n).
 :- use_module(rules_ssh, []).
 :- use_module(rules_nginx, []).
 :- use_module(rules_tls, []).
@@ -22,23 +23,25 @@ the proofs, the rule pages and the in-browser simulator all read the same ones.
 
 %!  topic(?Topic, ?Label)
 
-topic(ssh, 'SSH').
-topic(nginx, 'Reverse proxy').
-topic(tls, 'HTTPS').
-topic(cloudflare, 'Cloudflare').
-topic(app, 'Application').
-topic(database, 'Databases').
-topic(uploads, 'Uploads').
-topic(containers, 'Containers').
-topic(updates, 'Updates').
-topic(backups, 'Backups').
-topic(monitoring, 'Monitoring').
-topic(email, 'Email').
+topic(Topic, Label) :- topic_text(Topic, Label0), tr(Label0, Label).
+
+topic_text(ssh, 'SSH').
+topic_text(nginx, 'Reverse proxy').
+topic_text(tls, 'HTTPS').
+topic_text(cloudflare, 'Cloudflare').
+topic_text(app, 'Application').
+topic_text(database, 'Databases').
+topic_text(uploads, 'Uploads').
+topic_text(containers, 'Containers').
+topic_text(updates, 'Updates').
+topic_text(backups, 'Backups').
+topic_text(monitoring, 'Monitoring').
+topic_text(email, 'Email').
 
 %!  rule(?Id, ?Severity, ?Topic, ?Conditions)
 
 rule(Id, Severity, Topic, Conditions) :-
-    topic(Topic, _),
+    topic_text(Topic, _),
     atom_concat(rules_, Topic, Module),
     Module:rule(Id, Severity, Conditions).
 

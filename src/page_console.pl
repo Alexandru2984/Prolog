@@ -5,6 +5,7 @@
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
 :- use_module(library(uri)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(request_guard).
 :- use_module(rate_limit).
@@ -29,7 +30,8 @@ console_page(Request) :-
     findall(option(C, Label), ( sample_profile(_, Label, F), facts_code(F, C) ), Options0),
     (   memberchk(option(Code, _), Options0)
     ->  Options = Options0
-    ;   Options = [option(Code, 'Your report')|Options0]
+    ;   Options = [option(Code, Mine)|Options0],
+        tr('Your report', Mine)
     ),
     findall(U-M, console_predicate(U, M), Predicates),
     findall(E-M, console_example(E, M), Examples),
@@ -37,33 +39,33 @@ console_page(Request) :-
                  description:"Query a security rule base in Prolog from your browser. Ask which fixes are small, which rules depend on HTTPS, or how an attacker reaches root."},
     [
         div(class(intro), [
-            h1('Query the rule base'),
-            p('The rules and the loaded audit are plain Prolog facts. Ask anything about them; variables start with a capital letter.')
+            h1(t('Query the rule base')),
+            p(t('The rules and the loaded audit are plain Prolog facts. Ask anything about them; variables start with a capital letter.'))
         ]),
-        form([class('stack section'), method(get), action('/console')], [
+        form([class('stack section'), method(get), action(page('/console'))], [
             div(class('console-line'), [
                 label(for(q), '?-'),
                 input([type(text), id(q), name(q), value(Query), maxlength(500), autocomplete(off), autocapitalize(off),
-                       spellcheck(false), placeholder('risk(critical, Id), title(Id, Title)'), 'aria-label'('Prolog query')])
+                       spellcheck(false), placeholder('risk(critical, Id), title(Id, Title)'), 'aria-label'(t('Prolog query'))])
             ]),
             div(class(row), [
-                label(for(code), 'About'),
+                label(for(code), t('About')),
                 select([id(code), name(code)], \sequence(audit_option(Code), Options)),
-                button([class(button), type(submit)], 'Run the query')
+                button([class(button), type(submit)], t('Run the query'))
             ])
         ]),
         \outcome(Outcome),
         div(class('two section'), [
             section(class(stack), [
-                h2('Try one of these'),
+                h2(t('Try one of these')),
                 div(class(listing), ul(class(rows), \sequence(example(Code), Examples)))
             ]),
             section(class(stack), [
-                h2('What you can ask'),
+                h2(t('What you can ask')),
                 div(class([listing, 'table-wrap']), table(tbody(\sequence(predicate, Predicates)))),
-                p(class(soft), ['Also available: ', code(','), ' ', code(';'), ' ', code('\\+'), ' ', code('->'), ' ', code('='), ' ',
+                p(class(soft), [t('Also available:'), ' ', code(','), ' ', code(';'), ' ', code('\\+'), ' ', code('->'), ' ', code('='), ' ',
                                 code('\\='), ' ', code(is), ' ', code('<'), ' ', code('>'), ' ', code('member/2'), ', ', code('length/2'), ', ',
-                                code('sort/2'), ', and ', code('findall/3'), '. Nothing else runs.'])
+                                code('sort/2'), ', ', code('findall/3'), '. ', t('Nothing else runs.')])
             ])
         ])
     ]).
@@ -74,13 +76,13 @@ audit_option(Current, option(Code, Label)) -->
 
 example(Code, Query-Meaning) -->
     { uri_query_components(Parameters, [q=Query, code=Code]), atom_concat('/console?', Parameters, Href) },
-    html(li([a(href(Href), code(Query)), p(class(soft), Meaning)])).
+    html(li([a(href(page(Href)), code(Query)), p(class(soft), Meaning)])).
 
 predicate(Usage-Meaning) --> html(tr([td(code(Usage)), td(Meaning)])).
 
 outcome(none) --> [].
 outcome(problem(Message)) --> html(p([class('note bad section'), role(alert)], Message)).
-outcome(answers([], _)) --> !, html(p([class('note section'), role(status)], [strong('false. '), 'Nothing matches the query.'])).
+outcome(answers([], _)) --> !, html(p([class('note section'), role(status)], [strong('false.'), ' ', t('Nothing matches the query.')])).
 outcome(answers([[]|_], _)) --> !, html(p([class('note section'), role(status)], strong('true.'))).
 outcome(answers(Rows, More)) -->
     { Rows = [First|_], findall(N, member(N-_, First), Names), length(Rows, Count) },
@@ -92,9 +94,9 @@ outcome(answers(Rows, More)) -->
         ]))
     ])).
 
-answer_count(_, more) --> html('The first 50 answers').
-answer_count(1, complete) --> html('One answer').
-answer_count(N, complete) --> html([N, ' answers']).
+answer_count(_, more) --> html(t('The first 50 answers')).
+answer_count(1, complete) --> html(t('One answer')).
+answer_count(N, complete) --> html(t('~w', [n(N, answer)])).
 
 heading(Name) --> html(th(Name)).
 answer_row(Row) --> html(tr(\sequence(cell, Row))).

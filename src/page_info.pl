@@ -3,26 +3,28 @@
 :- use_module(library(http/html_write)).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(views).
 :- use_module(scoring).
 :- use_module(facts).
 
 how_page(_Request) :-
-    findall(q(Q, A), faq(Q, A), Questions),
-    findall(_{'@type':"Question", name:Q, acceptedAnswer:_{'@type':"Answer", text:A}}, faq(Q, A), Entities),
+    findall(q(Q, A), ( faq(Q0, A0), tr(Q0, Q), tr(A0, A) ), Questions),
+    findall(_{'@type':"Question", name:Q, acceptedAnswer:_{'@type':"Answer", text:A}}, member(q(Q, A), Questions), Entities),
+    language(Language),
     findall(S-P, severity_penalty(S, P), Penalties),
     reply_page(_{title:"How it works", path:"/how-it-works",
                  description:"How the audit reasons: facts, rules, proofs, scoring, and what it does with answers you are not sure about.",
-                 data:_{'@context':"https://schema.org", '@type':"FAQPage", mainEntity:Entities}},
+                 data:_{'@context':"https://schema.org", '@type':"FAQPage", inLanguage:Language, mainEntity:Entities}},
     [
-        div(class(intro), [h1('How it works'), p('An expert system is an old idea: write down what an expert knows as rules, then let a machine apply them. This one is written in Prolog, a language made for that.')]),
+        div(class(intro), [h1(t('How it works')), p(t('An expert system is an old idea: write down what an expert knows as rules, then let a machine apply them. This one is written in Prolog, a language made for that.'))]),
         div(class('two section'), [
             div(class(prose), \sequence(faq_entry, Questions)),
             section(class(stack), [
-                h2('Points per finding'),
-                div(class(listing), table([thead(tr([th('Severity'), th('Points')])), tbody(\sequence(penalty_row, Penalties))])),
-                p(class(soft), '90 and up is strong, 75 good, 50 needs attention, 25 weak, and anything lower is critical.')
+                h2(t('Points per finding')),
+                div(class(listing), table([thead(tr([th(t('Severity')), th(t('Points'))])), tbody(\sequence(penalty_row, Penalties))])),
+                p(class(soft), t('From 90 up it is strong, 75 good, 50 needs attention, 25 weak, and anything lower is critical.'))
             ])
         ])
     ]).
@@ -53,28 +55,28 @@ api_page(_Request) :-
     reply_page(_{title:"API", path:"/api",
                  description:"A free JSON API for rule-based security audits: send facts, get findings with proof, a fix plan, and attack paths."},
     [
-        div(class(intro), [h1('API'), p(['Everything on this site is available as JSON, without a key. Each address may send 30 requests a minute. The full description is in ', a(href('/api/openapi.json'), 'OpenAPI format'), '.'])]),
+        div(class(intro), [h1('API'), p([t('Everything on this site is available as JSON, without a key. Each address may send 30 requests a minute. The full description is in'), ' ', a(href('/api/openapi.json'), t('OpenAPI format')), '.'])]),
         div(class([listing, 'table-wrap', section]), table([
-            thead(tr([th('Request'), th('Result')])),
+            thead(tr([th(t('Request')), th(t('Result'))])),
             tbody([
-                tr([td(code('POST /api/v1/audit')), td('Findings with proof, score, fix plan, attack paths, and open questions.')]),
-                tr([td(code('POST /api/v1/analyze')), td('Problems in a configuration text, by line, and the facts it proves.')]),
-                tr([td(code('POST /api/v1/query')), td('Answers to a Prolog query over the rules and an audit.')]),
-                tr([td(code('GET /api/v1/rules')), td('The whole rule base: facts, rules, penalties, and attack steps.')])
+                tr([td(code('POST /api/v1/audit')), td(t('Findings with proof, score, fix plan, attack paths, and open questions.'))]),
+                tr([td(code('POST /api/v1/analyze')), td(t('Problems in a configuration text, by line, and the facts it proves.'))]),
+                tr([td(code('POST /api/v1/query')), td(t('Answers to a Prolog query over the rules and an audit.'))]),
+                tr([td(code('GET /api/v1/rules')), td(t('The whole rule base: facts, rules, penalties, and attack steps.'))])
             ])
         ])),
         section(class('section stack'), [
-            h2('Audit a set of facts'),
-            p('Facts are true or false. Leave out, or send null for, anything you do not know.'),
-            \snippet_block(_{place:'Shell', code:Curl, scope:audit})
+            h2(t('Audit a set of facts')),
+            p(t('Facts are true or false. Leave out, or send null for, anything you do not know.')),
+            \snippet_block(_{place:t('Shell'), code:Curl, scope:audit})
         ]),
         section(class('section stack'), [
-            h2('Check a file in a pipeline'),
-            p('kind is headers, nginx, sshd, compose, or auto.'),
-            \snippet_block(_{place:'Shell', code:CurlAnalyze, scope:analyze})
+            h2(t('Check a file in a pipeline')),
+            p(t('kind is headers, nginx, sshd, compose, or auto.')),
+            \snippet_block(_{place:t('Shell'), code:CurlAnalyze, scope:analyze})
         ]),
         section(class('section stack'), [
-            h2('Fact names'),
+            h2(t('Fact names')),
             div(class([listing, 'table-wrap']), table(tbody(\sequence(fact_row, Facts))))
         ])
     ]).

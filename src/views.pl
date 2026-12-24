@@ -13,12 +13,13 @@
 :- use_module(library(http/html_write)).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(recommendations).
 :- use_module(attack_paths).
 
-yes_no(true, yes).
-yes_no(false, no).
+yes_no(true, Text) :- tr(yes, Text).
+yes_no(false, Text) :- tr(no, Text).
 
 %!  score_block(+Result)//
 
@@ -27,7 +28,7 @@ score_block(R) -->
     html(div(class(score), [
         div(class('score-line'), [
             span(class('score-number'), R.score),
-            span(class('score-of'), 'of 100'),
+            span(class('score-of'), t('of 100')),
             span(class('score-word'), Posture)
         ]),
         \score_scale(R.score, R.worst_score),
@@ -37,7 +38,7 @@ score_block(R) -->
 %   The solid part is certain; the pale part depends on unanswered questions.
 score_scale(Score, Worst) -->
     { Unsure is Score - Worst,
-      format(atom(Label), 'Score ~w of 100, at worst ~w', [Score, Worst]) },
+      tr('Score ~w of 100, at worst ~w', [Score, Worst], Label) },
     html(svg([class(scale), viewBox('0 0 100 8'), preserveAspectRatio(none), role(img), 'aria-label'(Label)], [
         rect([class(track), width(100), height(8)], []),
         rect([class(sure), width(Worst), height(8)], []),
@@ -50,13 +51,12 @@ score_scale(Score, Worst) -->
 
 certainty(R) -->
     { R.worst_score < R.score }, !,
-    html(p(class(soft), ['You answered ', R.answered, ' of ', R.total,
-                         ' questions. The rest could bring the score down to ', R.worst_score, '.'])).
+    html(p(class(soft), t('You answered ~w of ~w. The rest could bring the score down to ~w.', [R.answered, n(R.total, question), R.worst_score]))).
 certainty(R) -->
     { R.answered =:= R.total }, !,
-    html(p(class(soft), ['Based on all ', R.total, ' answers.'])).
+    html(p(class(soft), t('Based on all ~w.', [n(R.total, answer)]))).
 certainty(R) -->
-    html(p(class(soft), ['Based on ', R.answered, ' of ', R.total, ' answers. The rest cannot lower it.'])).
+    html(p(class(soft), t('Based on ~w of ~w. The rest cannot lower it.', [R.answered, n(R.total, answer)]))).
 
 %!  finding_rows(+Findings)//
 %
@@ -76,13 +76,13 @@ finding(Count, F) -->
             p(F.why),
             \proof(F),
             \fix(F),
-            p(a(href(Href), 'Read more about this rule'))
+            p(a(href(page(Href)), t('Read more about this rule')))
         ])
     ]))).
 
 proof(F) -->
     html(dl(class(proof), [
-        dt([F.id, ', because']),
+        dt([F.id, ', ', t(because)]),
         \sequence(premise, F.proof),
         \covered(F.covers)
     ])).
@@ -92,16 +92,17 @@ premise(P) -->
     html(dd([P.label, ': ', strong(Answer)])).
 
 covered([]) --> [].
-covered([General|_]) --> html(dd(['also covers ', a(href('/rules/'+General), General)])).
+covered([General|_]) --> { atom_concat('/rules/', General, Href) },
+    html(dd([t('also covers'), ' ', a(href(page(Href)), General)])).
 
 fix(F) -->
     { effort_text(F.effort, Effort) },
-    html(p([strong('Fix: '), F.fix, ' ', span(class(soft), Effort)])),
+    html(p([strong(t('Fix:')), ' ', F.fix, ' ', span(class(soft), Effort)])),
     snippet_for(F.action, F.id).
 
-effort_text(small, 'A small change.').
-effort_text(medium, 'Plan some time for it.').
-effort_text(large, 'A project of its own.').
+effort_text(small, Text) :- tr('A small change.', Text).
+effort_text(medium, Text) :- tr('Plan some time for it.', Text).
+effort_text(large, Text) :- tr('A project of its own.', Text).
 
 snippet_for(Action, Scope) -->
     { snippet(Action, _, Place, Code), ! },
@@ -112,7 +113,7 @@ snippet_block(S) -->
     { atom_concat('code-', S.scope, Id) },
     html(figure(class(snippet), [
         figcaption([span(S.place),
-                    button([class('plain-button'), type(button), 'data-copy-from'(Id), hidden(hidden)], 'Copy')]),
+                    button([class('plain-button'), type(button), 'data-copy-from'(Id), hidden(hidden)], t('Copy'))]),
         pre(code(id(Id), S.code))
     ])).
 

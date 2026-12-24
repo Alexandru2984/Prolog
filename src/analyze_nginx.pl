@@ -1,6 +1,7 @@
 :- module(analyze_nginx, [analyze_nginx/2, parse_nginx/2]).
 
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(library(apply)).
 
 %!  analyze_nginx(+Text, -Result) is det.
@@ -8,7 +9,8 @@
 analyze_nginx(Text, Result) :-
     parse_nginx(Text, Parsed),
     (   Parsed = error(Line, Reason)
-    ->  format(string(Message), "Line ~w: ~w", [Line, Reason]),
+    ->  tr(Reason, Local),
+        tr("Line ~w: ~w", [Line, Local], Message),
         Result = syntax(Message)
     ;   Parsed = config(Tree),
         (   Tree == []
@@ -169,7 +171,7 @@ issue(Tree, issue(Line, high, "Files outside the folder can be read", Detail)) :
     \+ string_concat(_, "/", Path),
     child(Location, "alias", Line, [Alias|_]),
     string_concat(_, "/", Alias),
-    format(string(Detail), "The location has no trailing slash but the alias does, so ~w../ climbs out of the folder. Write: location ~w/", [Path, Path]).
+    tr("The location has no trailing slash but the alias does, so ~w../ climbs out of the folder. Write: location ~w/", [Path, Path], Detail).
 issue(Tree, issue(Line, high, "Visitors choose where requests go", "The proxy target contains a value taken from the request, so Nginx can be sent to internal services. Use a fixed upstream or a map of allowed names.")) :-
     directive(Tree, _, d(Line, "proxy_pass", [Target|_], _)),
     member(Scheme, ["http://", "https://"]),
@@ -196,14 +198,14 @@ issue(Tree, issue(Line, medium, "Security headers disappear here", Detail)) :-
     Lost = [_|_],
     atomic_list_concat(Lost, ', ', LostText),
     atomic_list_concat(Arguments, ' ', Where),
-    format(string(Detail), "location ~w has its own add_header, so it no longer inherits: ~w. Repeat them here.", [Where, LostText]).
+    tr("location ~w has its own add_header, so it no longer inherits: ~w. Repeat them here.", [Where, LostText], Detail).
 issue(Tree, issue(Line, Severity, Title, Detail)) :-
     server(Tree, Path, Server),
     listens(Server, tls),
     Server = d(Line, _, _, _),
     security_header(Name, wanted(Severity, Title, Value)),
     \+ header_in_scope([Server|Path], Name),
-    format(string(Detail), "Add: add_header ~w \"~w\" always;", [Name, Value]).
+    tr("Add: add_header ~w \"~w\" always;", [Name, Value], Detail).
 issue(Tree, issue(Line, medium, "Plain HTTP is served without a redirect", "Answer port 80 with: return 301 https://$host$request_uri;")) :-
     server(Tree, _, Server),
     listens(Server, plain),

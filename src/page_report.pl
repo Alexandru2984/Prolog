@@ -5,6 +5,7 @@
 :- use_module(library(http/http_json)).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout).
 :- use_module(views).
 :- use_module(facts).
@@ -45,77 +46,73 @@ send_report(markdown, Code, Result) :-
     format('Content-Disposition: attachment; filename="prolog-security-~w.md"~nContent-type: text/markdown; charset=UTF-8~n~n~s', [Code, Markdown]).
 send_report(html, Code, R) :-
     format(string(Path), "/r/~w", [Code]),
-    format(string(Title), "Report: ~w of 100", [R.score]),
+    tr("Report: ~w of 100", [R.score], Title),
     length(R.findings, Count),
     reply_page(_{title:Title, path:Path, index:false,
                  description:"A shared security audit with findings, proof, and a fix order."},
     [
         div([class('report-head'), 'data-report'(''), 'data-code'(Code), 'data-score'(R.score)], [
-            div([h1(\headline(R, Count)), p(class(soft), 'The address of this page holds the answers. Anyone you send it to sees the same report.')]),
+            div([h1(\headline(R, Count)), p(class(soft), t('The address of this page holds the answers. Anyone you send it to sees the same report.'))]),
             \score_block(R)
         ]),
         \actions(Code),
         \save_form(Code),
-        section(class(section), [h2('Findings'), \findings(R)]),
+        section(class(section), [h2(t('Findings')), \findings(R)]),
         \ways_in(R.attack_paths),
         \fix_order(R.plan, R.score),
         \open_questions(R.questions, Code)
     ]).
 
-headline(R, 0) --> { R.answered =:= 0 }, !, html('Nothing answered yet').
-headline(R, 0) --> { R.questions == [] }, !, html('No rule found a problem').
-headline(_, 0) --> !, html('No problem in what you answered').
+headline(R, 0) --> { R.answered =:= 0 }, !, html(t('Nothing answered yet')).
+headline(R, 0) --> { R.questions == [] }, !, html(t('No rule found a problem')).
+headline(_, 0) --> !, html(t('No problem in what you answered')).
 headline(R, Count) -->
     { R.attack_paths = [_|_] }, !,
-    { plural(Count, finding, findings, Noun) },
-    html([Count, ' ', Noun, ', and they chain together']).
+    html(t('~w, and a way in is open', [n(Count, finding)])).
 headline(_, Count) -->
-    { plural(Count, finding, findings, Noun) },
-    html([Count, ' ', Noun, ' to look at']).
-
-plural(1, One, _, One) :- !.
-plural(_, _, Many, Many).
+    html(t('~w to look at', [n(Count, finding)])).
 
 actions(Code) -->
     { format(atom(Edit), '/audit?code=~w', [Code]), format(atom(Compare), '/compare?before=~w', [Code]),
       format(atom(Md), '/r/~w.md', [Code]), format(atom(Json), '/r/~w.json', [Code]),
-      format(atom(Ask), '/console?code=~w', [Code]), format(atom(Badge), '/badge/~w.svg', [Code]),
+      format(atom(Ask), '/console?code=~w', [Code]), format(atom(Badge), '/badge/~w.svg', [Code]), format(atom(Report), '/r/~w', [Code]),
       site_origin(Origin),
-      format(string(Embed), "[![Security self-check](~w/badge/~w.svg)](~w/r/~w)", [Origin, Code, Origin, Code]) },
+      tr("Security self-check", BadgeText), local_path(Badge, BadgePath), local_path(Report, ReportPath),
+      format(string(Embed), "[![~w](~w~w)](~w~w)", [BadgeText, Origin, BadgePath, Origin, ReportPath]) },
     html([
         div(class('row toolbar no-print'), [
-            button([class([button, small]), type(button), 'data-copy'(''), hidden(hidden)], 'Copy link'),
-            a([class([button, quiet, small]), href(Edit)], 'Change answers'),
-            a([class([button, quiet, small]), href(Compare)], 'Compare'),
-            a([class([button, quiet, small]), href(Ask)], 'Query in Prolog'),
-            a(href(Md), 'Markdown'),
-            a(href(Json), 'JSON'),
-            button([class('plain-button'), type(button), 'data-print'(''), hidden(hidden)], 'Print')
+            button([class([button, small]), type(button), 'data-copy'(''), hidden(hidden)], t('Copy link')),
+            a([class([button, quiet, small]), href(page(Edit))], t('Change answers')),
+            a([class([button, quiet, small]), href(page(Compare))], t('Compare')),
+            a([class([button, quiet, small]), href(page(Ask))], t('Query in Prolog')),
+            a(href(page(Md)), 'Markdown'),
+            a(href(page(Json)), 'JSON'),
+            button([class('plain-button'), type(button), 'data-print'(''), hidden(hidden)], t('Print'))
         ]),
         details(class('toolbar no-print'), [
-            summary('Badge for a README'),
+            summary(t('Badge for a README')),
             div(class(stack), [
-                p(img([src(Badge), alt('Security self-check badge'), height(20)])),
+                p(img([src(page(Badge)), alt(t('Security self-check')), height(20)])),
                 \snippet_block(_{place:'Markdown', code:Embed, scope:badge}),
-                p(class(soft), 'The badge shows a self-assessment. It proves nothing to others about your server.')
+                p(class(soft), t('The badge shows a self-assessment. It proves nothing to others about your server.'))
             ])
         ])
     ]).
 
 save_form(Code) -->
     { is_admin }, !,
-    html(form([class('row toolbar no-print'), method(post), action('/sessions/save')], [
+    html(form([class('row toolbar no-print'), method(post), action(page('/sessions/save'))], [
         input([type(hidden), name(code), value(Code)]),
-        label([for(label), class('visually-hidden')], 'Report name'),
-        div(input([type(text), id(label), name(label), maxlength(80), placeholder('Name, such as web-01 weekly'), required(required)])),
-        button([class([button, small]), type(submit)], 'Save report')
+        label([for(label), class('visually-hidden')], t('Report name')),
+        div(input([type(text), id(label), name(label), maxlength(80), placeholder(t('Name, such as web-01 weekly')), required(required)])),
+        button([class([button, small]), type(submit)], t('Save report'))
     ])).
 save_form(_) --> [].
 
 findings(R) --> { R.findings == [], R.answered =:= 0 }, !,
-    html(p(['There are no answers to judge. ', a(href('/audit'), 'Start the audit'), '.'])).
+    html(p([t('There are no answers to judge.'), ' ', a(href(page('/audit')), t('Start the audit')), '.'])).
 findings(R) --> { R.findings == [] }, !,
-    html(p('Your answers do not trigger any rule.')).
+    html(p(t('Your answers do not trigger any rule.'))).
 findings(R) --> html(div(class([listing, punched]), \finding_rows(R.findings))).
 
 ways_in([]) --> [].
@@ -123,8 +120,8 @@ ways_in(Paths) -->
     { findall(Goal-Label, ( member(P, Paths), get_dict(goal, P, Goal), get_dict(goal_label, P, Label) ), All),
       list_to_set(All, Goals) },
     html(section(class(section), [
-        h2('Ways in'),
-        p('These are moves your answers allow, one after another. Breaking any link stops that route.'),
+        h2(t('Ways in')),
+        p(t('These are moves your answers allow, one after another. Breaking any link stops that route.')),
         div(class(paths), \sequence(goal_paths(Paths), Goals))
     ])).
 
@@ -135,32 +132,31 @@ goal_paths(Paths, Goal-Label) -->
 fix_order([], _) --> [].
 fix_order(Plan, Score) -->
     html(section(class(section), [
-        h2('Fix in this order'),
-        p(['The most serious risk goes first; between equals, the fix that wins back more. You start at ', Score, '.']),
+        h2(t('Fix in this order')),
+        p(t('The most serious risk goes first; between equals, the fix that wins back more. You start at ~w.', [Score])),
         div(class(listing), ol(class([rows, plan]), \sequence(plan_step, Plan)))
     ])).
 
 plan_step(Step) -->
     html(li([span(Step.text), span(class(after), Step.score_after),
-             span(class(soft), ['Resolves ', \sequence(resolved, comma, Step.resolves), '.'])])).
+             span(class(soft), [t('Resolves:'), ' ', \sequence(resolved, comma, Step.resolves), '.'])])).
 
-resolved(Id) --> { risk_title(Id, Title), atom_concat('/rules/', Id, Href) }, html(a(href(Href), Title)).
+resolved(Id) --> { risk_title(Id, Title), atom_concat('/rules/', Id, Href) }, html(a(href(page(Href)), Title)).
 comma --> html(', ').
 
 open_questions([], _) --> [].
 open_questions(Questions, Code) -->
     { length(Questions, Count), length(First, 8),
-      ( append(First, _, Questions) -> Shown = First ; Shown = Questions ),
-      plural(Count, question, questions, Noun) },
+      ( append(First, _, Questions) -> Shown = First ; Shown = Questions ) },
     html(section(class('section no-print'), [
-        h2('Still unanswered'),
-        p(['There are ', Count, ' ', Noun, ' that could reveal more. These matter most:']),
+        h2(t('Still unanswered')),
+        p(t('~w could still reveal more. These matter most:', [n(Count, question)])),
         div(class(listing), ul(class(rows), \sequence(open_question(Code), Shown)))
     ])).
 
 open_question(Code, Q) -->
-    { format(atom(Href), '/audit?code=~w#~w', [Code, Q.fact]) },
-    html(li([a(href(Href), Q.label), ' ', span(class(soft), ['could reveal a ', Q.severity, ' risk'])])).
+    { format(atom(Href), '/audit?code=~w#~w', [Code, Q.fact]), tr(Q.severity, Severity) },
+    html(li([a(href(page(Href)), Q.label), ' ', span(class(soft), t('could reveal a ~w risk', [Severity]))])).
 
 /* ---- Compare ---- */
 
@@ -171,18 +167,18 @@ compare_page(Request) :-
     reply_page(_{title:"Compare two reports", path:"/compare",
                  description:"Put two security reports side by side: what was fixed, what is new, and what is still open."},
     [
-        div(class(intro), [h1('Compare two reports'), p('Paste the address or the code of an earlier report and of a newer one.')]),
-        form([class('two even section'), method(get), action('/compare')], [
-            div(class(field), [label(for(before), 'Earlier report'), input([type(text), id(before), name(before), value(Before0), maxlength(200)])]),
-            div(class(field), [label(for(after), 'Newer report'), input([type(text), id(after), name(after), value(After0), maxlength(200)])]),
-            div(button([class(button), type(submit)], 'Compare'))
+        div(class(intro), [h1(t('Compare two reports')), p(t('Paste the address or the code of an earlier report and of a newer one.'))]),
+        form([class('two even section'), method(get), action(page('/compare'))], [
+            div(class(field), [label(for(before), t('Earlier report')), input([type(text), id(before), name(before), value(Before0), maxlength(200)])]),
+            div(class(field), [label(for(after), t('Newer report')), input([type(text), id(after), name(after), value(After0), maxlength(200)])]),
+            div(button([class(button), type(submit)], t('Compare')))
         ]),
         \comparison(Before, After, Before0, After0),
         section([class(section), 'data-history'(''), hidden(hidden)], [
-            h2('Reports you opened on this device'),
-            p(class(soft), 'This list is kept in your browser only.'),
+            h2(t('Reports you opened on this device')),
+            p(class(soft), t('This list is kept in your browser only.')),
             div(class(listing), ul([class(rows), 'data-history-list'('')], [])),
-            p(button([class('plain-button'), type(button), 'data-history-clear'('')], 'Clear the list'))
+            p(button([class('plain-button'), type(button), 'data-history-clear'('')], t('Clear the list')))
         ])
     ]).
 
@@ -199,30 +195,30 @@ comparison(Before, After, _, _) -->
       findall(I, member(risk(_, I), R1.risks), Ids1), findall(I, member(risk(_, I), R2.risks), Ids2),
       subtract(Ids1, Ids2, Fixed), subtract(Ids2, Ids1, New), intersection(Ids1, Ids2, Open),
       Change is R2.score - R1.score,
-      ( Change > 0 -> format(atom(Summary), 'Up ~w points', [Change])
-      ; Change < 0 -> D is -Change, format(atom(Summary), 'Down ~w points', [D])
-      ; Summary = 'The score did not change' ),
+      ( Change > 0 -> tr('Up ~w', [n(Change, point)], Summary)
+      ; Change < 0 -> D is -Change, tr('Down ~w', [n(D, point)], Summary)
+      ; tr('The score did not change', Summary) ),
       findall(changed(Label, V1, V2),
               ( known_fact(N, Label), answer(N, F1, V1), answer(N, F2, V2), V1 \== V2 ), Changed) },
     html([
-        section(class(section), [h2(Summary), div(class('two even section'), [\side('Earlier', Before, R1), \side('Newer', After, R2)])]),
-        \change_list('Fixed', 'Nothing was fixed between these two.', Fixed),
-        \change_list('New', 'No new findings.', New),
-        \change_list('Still open', 'Nothing is left open.', Open),
+        section(class(section), [h2(Summary), div(class('two even section'), [\side(t('Earlier'), Before, R1), \side(t('Newer'), After, R2)])]),
+        \change_list(t('Fixed'), t('Nothing was fixed between these two.'), Fixed),
+        \change_list(t('New'), t('No new findings.'), New),
+        \change_list(t('Still open'), t('Nothing is left open.'), Open),
         \changed_answers(Changed)
     ]).
 comparison(_, _, '', '') --> !, [].
-comparison(none, _, _, _) --> !, html(p(class('note bad section'), 'The earlier report was not recognised. Its address looks like /r/1VqqpV.')).
-comparison(_, none, _, '') --> !, html(p(class('note section'), 'Now add the newer report.')).
-comparison(_, none, _, _) --> html(p(class('note bad section'), 'The newer report was not recognised. Its address looks like /r/1VqqpV.')).
+comparison(none, _, _, _) --> !, html(p(class('note bad section'), t('The earlier report was not recognised. Its address looks like /r/1VqqpV.'))).
+comparison(_, none, _, '') --> !, html(p(class('note section'), t('Now add the newer report.'))).
+comparison(_, none, _, _) --> html(p(class('note bad section'), t('The newer report was not recognised. Its address looks like /r/1VqqpV.'))).
 
 answer(Name, Facts, Answer) :-
     Fact =.. [Name, Value],
-    ( memberchk(Fact, Facts) -> yes_no(Value, Answer) ; Answer = 'not sure' ).
+    ( memberchk(Fact, Facts) -> yes_no(Value, Answer) ; tr('not sure', Answer) ).
 
 side(Label, Code, R) -->
     { atom_concat('/r/', Code, Href) },
-    html(div(class(stack), [h3(a(href(Href), Label)), \score_block(R)])).
+    html(div(class(stack), [h3(a(href(page(Href)), Label)), \score_block(R)])).
 
 change_list(Title, Empty, Ids) -->
     html(section(class(section), [h2(Title), \change_rows(Ids, Empty)])).
@@ -230,14 +226,14 @@ change_rows([], Empty) --> !, html(p(class(soft), Empty)).
 change_rows(Ids, _) --> html(div(class(listing), ul(class(rows), \sequence(change_row, Ids)))).
 change_row(Id) -->
     { risk_title(Id, Title), once(rule(Id, Severity, _, _)), atom_concat('/rules/', Id, Href) },
-    html(li(class(headline), [a(href(Href), Title), \severity(Severity)])).
+    html(li(class(headline), [a(href(page(Href)), Title), \severity(Severity)])).
 
 changed_answers([]) --> [].
 changed_answers(Changed) -->
     html(section(class(section), [
-        h2('Changed answers'),
+        h2(t('Changed answers')),
         div(class([listing, 'table-wrap']), table([
-            thead(tr([th('Question'), th('Earlier'), th('Newer')])),
+            thead(tr([th(t('Question')), th(t('Earlier')), th(t('Newer'))])),
             tbody(\sequence(changed_row, Changed))
         ]))
     ])).
@@ -254,9 +250,11 @@ badge_handler(Request) :-
     score_of(Facts, Score),
     posture_for_score(Score, Posture),
     badge_colour(Posture, Colour),
+    tr('Security self-check', Label),
+    tr('~w: ~w of 100', [Label, Score], Title),
     format('Cache-Control: public, max-age=86400~nContent-type: image/svg+xml; charset=UTF-8~n~n'),
-    format('<svg xmlns="http://www.w3.org/2000/svg" width="182" height="20" role="img" aria-label="Security self-check: ~w of 100"><title>Security self-check: ~w of 100</title><rect width="182" height="20" rx="3" fill="#1b2a24"/><path d="M124 0h55a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-55z" fill="~w"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11"><text x="8" y="14">Security self-check</text><text x="153" y="14" text-anchor="middle">~w/100</text></g></svg>~n',
-           [Score, Score, Colour, Score]).
+    format('<svg xmlns="http://www.w3.org/2000/svg" width="182" height="20" role="img" aria-label="~w"><title>~w</title><rect width="182" height="20" rx="3" fill="#1b2a24"/><path d="M124 0h55a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-55z" fill="~w"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11"><text x="8" y="14">~w</text><text x="153" y="14" text-anchor="middle">~w/100</text></g></svg>~n',
+           [Title, Title, Colour, Label, Score]).
 badge_handler(Request) :-
     memberchk(path(Path), Request),
     throw(http_reply(not_found(Path))).

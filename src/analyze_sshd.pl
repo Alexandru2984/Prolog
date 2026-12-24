@@ -1,6 +1,7 @@
 :- module(analyze_sshd, [analyze_sshd/2]).
 
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(library(apply)).
 
 %!  analyze_sshd(+Text, -Result) is det.
@@ -86,7 +87,7 @@ issue(S, issue(L, medium, "Weak algorithms are enabled", Detail)) :-
     include(weak_algorithm, Names, Weak),
     Weak = [_|_],
     atomic_list_concat(Weak, ', ', Joined),
-    format(string(Detail), "Remove ~w.", [Joined]).
+    tr("Remove ~w.", [Joined], Detail).
 issue(S, issue(L, info, "Included files are not checked", "Settings from other files apply too. Run sudo sshd -T and paste its output to check the final result.")) :-
     once(member(set(L, _, "include", _), S)).
 

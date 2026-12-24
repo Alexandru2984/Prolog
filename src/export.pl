@@ -6,7 +6,9 @@
 
 :- use_module(library(http/json)).
 :- use_module(library(lists)).
+:- use_module(i18n).
 :- use_module(html_layout, [posture_label/2]).
+:- use_module(views, [yes_no/2]).
 :- use_module(recommendations).
 
 audit_json_atom(Result, Atom) :-
@@ -19,31 +21,38 @@ audit_json_atom(Result, Atom) :-
 
 audit_markdown(R, Markdown) :-
     with_output_to(string(Markdown), (
-        format('# Security report~n~n'),
+        heading('#', 'Security report'),
         posture_label(R.posture, Posture),
-        format('Score: **~w of 100** (~w)~n~n', [R.score, Posture]),
-        format('Answered ~w of ~w questions. At worst, the unanswered ones bring the score down to ~w.~n~n',
-               [R.answered, R.total, R.worst_score]),
-        format('## Findings~n~n'),
-        ( R.findings == [] -> format('No rule fired.~n~n') ; forall(member(F, R.findings), finding_markdown(F)) ),
+        paragraph('Score: **~w of 100** (~w)', [R.score, Posture]),
+        paragraph('Answered ~w of ~w. At worst, the unanswered ones bring the score down to ~w.',
+                  [R.answered, n(R.total, question), R.worst_score]),
+        heading('##', 'Findings'),
+        ( R.findings == [] -> paragraph('No rule fired.', []) ; forall(member(F, R.findings), finding_markdown(F)) ),
         ( R.attack_paths == [] -> true
-        ; format('## Ways in~n~n'), forall(member(P, R.attack_paths), path_markdown(P)), nl ),
-        format('## Recommendations~n~n'),
+        ; heading('##', 'Ways in'), forall(member(P, R.attack_paths), path_markdown(P)), nl ),
+        heading('##', 'Recommendations'),
         forall(nth1(N, R.plan, Step), step_markdown(N, Step))
     )).
 
+heading(Marks, English) :- tr(English, Text), format('~w ~w~n~n', [Marks, Text]).
+paragraph(Format, Arguments) :- tr(Format, Arguments, Text), format('~w~n~n', [Text]).
+
 finding_markdown(F) :-
-    format('### ~w (~w)~n~n~w ~w~n~nBecause:~n~n', [F.title, F.severity, F.explanation, F.why]),
-    forall(member(P, F.proof), ( ( P.value == true -> A = yes ; A = no ), format('- ~w: ~w~n', [P.label, A]) )),
+    tr(F.severity, Severity),
+    format('### ~w (~w)~n~n~w ~w~n~n', [F.title, Severity, F.explanation, F.why]),
+    paragraph('Because:', []),
+    forall(member(P, F.proof), ( yes_no(P.value, A), format('- ~w: ~w~n', [P.label, A]) )),
     nl.
 
 path_markdown(P) :-
     findall(L, ( member(S, P.steps), get_dict(label, S, L) ), Labels),
-    atomic_list_concat(Labels, '; then ', Text),
+    tr('; then ', Then),
+    atomic_list_concat(Labels, Then, Text),
     format('- **~w**: ~w~n', [P.goal_label, Text]).
 
 step_markdown(N, Step) :-
-    format('~w. ~w Score after: ~w.~n~n', [N, Step.text, Step.score_after]),
+    format('~w. ~w ', [N, Step.text]),
+    paragraph('Score after: ~w.', [Step.score_after]),
     (   snippet(Step.action, Language, Place, Code)
     ->  split_string(Code, "\n", "", Lines),
         format('   ~w:~n~n   ```~w~n', [Place, Language]),

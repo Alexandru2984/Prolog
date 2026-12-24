@@ -48,6 +48,7 @@
 :- http_handler('/manifest.webmanifest', web_manifest, []).
 :- http_handler('/favicon.ico', favicon, []).
 :- http_handler('/healthz', health, []).
+:- http_handler('/ro', http_redirect(moved, '/ro/'), []).
 
 health(_Request) :-
     format('Cache-Control: no-store~nContent-type: text/plain~n~nok~n').

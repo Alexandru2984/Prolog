@@ -97,7 +97,7 @@ test(crawler_files) :-
     ok('/robots.txt', Robots), assertion(reply_contains(Robots, "Sitemap: https://")),
     ok('/sitemap.xml', Map), body(Map, Xml), open_string(Xml, In), load_xml(stream(In), DOM, []), close(In),
     aggregate_all(count, xpath(DOM, //loc, _), Count),
-    assertion(Count =:= 53),
+    assertion(Count =:= 106),
     ok('/manifest.webmanifest', _), ok('/healthz', _).
 
 :- end_tests(pages).
