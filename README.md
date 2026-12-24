@@ -135,4 +135,6 @@ Run `sudo nginx -t` before reloading Nginx. The application trusts `X-Real-IP` o
 
 The review from December 2026 is in [docs/audits/2026-12-24-security-audit.md](docs/audits/2026-12-24-security-audit.md).
 
-The bundled Atkinson Hyperlegible fonts are under the SIL Open Font License; see `public/fonts/OFL.txt`.
+## License
+
+MIT; see [LICENSE](LICENSE). The bundled Atkinson Hyperlegible fonts are under the SIL Open Font License; see [public/fonts/OFL.txt](public/fonts/OFL.txt).
