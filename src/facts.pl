@@ -1,8 +1,11 @@
 :- module(facts, [
     known_fact/2,
     default_facts/1,
-    sample_profile/3
+    sample_profile/3,
+    facts_from_json/3
 ]).
+
+:- use_module(library(lists)).
 
 known_fact(ssh_password_login_enabled, 'SSH password login enabled').
 known_fact(ssh_port_public, 'SSH reachable from the public internet').
@@ -156,3 +159,54 @@ sample_profile(api_uploads, 'API service with uploads', [
     has_backups(true), backups_tested(false), has_monitoring(true), has_log_rotation(true),
     production_service(true)
 ]).
+
+%!  facts_from_json(+Input, -Facts, -Problem) is semidet.
+%
+%   Accepts {"name": true} or [{"name": "...", "value": true}].  Names are
+%   matched against known_fact/2 as text, so clients cannot create atoms or
+%   terms of their own.  Problem is bound to a message for a bad entry.
+
+facts_from_json(Input, Facts, Problem) :-
+    (   is_dict(Input)
+    ->  dict_pairs(Input, _, Pairs)
+    ;   is_list(Input),
+        findall(Name-Value,
+                ( member(Item, Input), is_dict(Item),
+                  get_dict(name, Item, Name), get_dict(value, Item, Value) ),
+                Pairs),
+        same_length(Pairs, Input)
+    ),
+    length(Pairs, Count),
+    Count =< 200,
+    collect_facts(Pairs, [], Facts0, Problem),
+    reverse(Facts0, Facts).
+
+collect_facts([], Facts, Facts, _).
+collect_facts([Name0-Value0|Rest], Seen, Facts, Problem) :-
+    format(string(Name), "~w", [Name0]),
+    (   known_fact(Fact, _),
+        atom_string(Fact, Name)
+    ->  (   truth_value(Value0, Value)
+        ->  Term =.. [Fact, Value],
+            Opposite =.. [Fact, _],
+            (   memberchk(Opposite, Seen)
+            ->  format(string(Problem), "~s is given more than once.", [Name]),
+                Facts = []
+            ;   Value == unknown
+            ->  collect_facts(Rest, Seen, Facts, Problem)
+            ;   collect_facts(Rest, [Term|Seen], Facts, Problem)
+            )
+        ;   format(string(Problem), "~s must be true, false or null.", [Name]),
+            Facts = []
+        )
+    ;   sub_string_max(Name, 60, Short),
+        format(string(Problem), "Unknown fact: ~s.", [Short]),
+        Facts = []
+    ).
+
+truth_value(true, true).
+truth_value(false, false).
+truth_value(null, unknown).
+
+sub_string_max(String, Max, Short) :-
+    (   sub_string(String, 0, Max, _, Short) -> true ; Short = String ).

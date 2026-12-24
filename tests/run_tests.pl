@@ -11,6 +11,7 @@
 :- use_module(test_recommendations).
 :- use_module(test_export).
 :- use_module(test_target_probe).
+:- use_module(test_http_security).
 
 run_tests :-
     plunit:run_tests,

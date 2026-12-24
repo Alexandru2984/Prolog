@@ -8,8 +8,9 @@
 :- use_module(library(http/html_write)).
 :- use_module(library(http/http_json)).
 :- use_module(library(http/http_header)).
-:- use_module(library(http/http_session)).
-:- use_module(config).
+:- use_module(auth).
+:- use_module(rate_limit).
+:- use_module(request_guard).
 :- use_module(facts).
 :- use_module(forms).
 :- use_module(audit_engine).
@@ -29,28 +30,20 @@
 :- http_handler(root('public/js/app.js'), serve_js, []).
 :- http_handler(root(exports), auth_wrap(export_file), [prefix]).
 
-:- http_set_session_options([
-    create(noauto),
-    timeout(3600),
-    cookie(prolog_security_session),
-    path(/),
-    samesite(strict)
-]).
-
 start_server(Host, Port) :-
     Address = Host:Port,
-    http_server(http_dispatch, [port(Address)]),
+    http_server(serve, [port(Address), workers(12), timeout(15), keep_alive_timeout(5)]),
     format(user_error, 'Prolog Security Expert System listening on http://~w:~w/~n', [Host, Port]),
     thread_get_message(_).
 
 auth_wrap(Goal, Request) :-
-    (   authorized(Request)
+    (   is_admin
     ->  call(Goal, Request)
     ;   admin_required(Request)
     ).
 
-user_type(Request, admin) :-
-    authorized(Request),
+user_type(_Request, admin) :-
+    is_admin,
     !.
 user_type(_, guest).
 
@@ -58,63 +51,28 @@ login_handler(Request) :-
     memberchk(method(post), Request),
     !,
     http_read_data(Request, FormData, [form_data(mime)]),
-    login_credentials(FormData, Username, Password),
-    (   valid_admin_credentials(Username, Password)
-    ->  http_open_session(_SessionId, [renew(true)]),
-        http_session_retractall(_),
-        http_session_assert(logged_in(admin)),
-        http_session_assert(login_at(now)),
-        http_redirect(see_other, '/', Request)
+    form_value(FormData, username, Username, ""),
+    form_value(FormData, password, Password, ""),
+    log_in(Request, Username-Password, Outcome),
+    (   Outcome == ok
+    ->  http_redirect(see_other, '/', Request)
+    ;   Outcome == locked
+    ->  reply_problem(Request, 429, "Too many failed logins from your address. Try again in 15 minutes.")
     ;   reply_login_page(invalid_credentials)
     ).
 login_handler(Request) :-
-    authorized(Request),
+    is_admin,
     !,
     http_redirect(see_other, '/', Request).
 login_handler(_Request) :-
     reply_login_page(none).
 
 logout_handler(Request) :-
-    memberchk(method(post), Request),
-    !,
-    (   http_in_session(SessionId)
-    ->  http_close_session(SessionId)
+    (   memberchk(method(post), Request)
+    ->  log_out
     ;   true
     ),
     http_redirect(see_other, '/', Request).
-logout_handler(Request) :-
-    http_redirect(see_other, '/', Request).
-
-authorized(_Request) :-
-    http_in_session(_),
-    catch(http_session_data(logged_in(admin)), _, fail).
-
-login_credentials(FormData, Username, Password) :-
-    form_value(FormData, username, Username, ""),
-    form_value(FormData, password, Password, "").
-
-valid_admin_credentials(Username, Password) :-
-    config:env_default('APP_USERNAME', admin, UserAtom),
-    config:env_default('APP_PASSWORD', change_me, PassAtom),
-    atom_string(UserAtom, ExpectedUser),
-    atom_string(PassAtom, ExpectedPass),
-    value_string(Username, UsernameString),
-    value_string(Password, PasswordString),
-    UsernameString == ExpectedUser,
-    PasswordString == ExpectedPass,
-    ExpectedPass \= "",
-    ExpectedPass \= "change_me".
-
-value_string(Value, String) :-
-    string(Value),
-    !,
-    String = Value.
-value_string(Value, String) :-
-    atom(Value),
-    !,
-    atom_string(Value, String).
-value_string(Value, String) :-
-    term_string(Value, String).
 
 admin_required(Request) :-
     memberchk(path(Path), Request),
@@ -474,20 +432,20 @@ api_audit(Request) :-
     !,
     reply_json_dict(_{error:"method_not_allowed", allowed:["POST"]}, [status(405)]).
 api_audit(Request) :-
-    http_read_json_dict(Request, Dict),
-    facts_from_json(Dict.get(facts), AuditFacts),
-    audit_engine:audit(AuditFacts, Result),
-    export:result_jsonable(Result, JSONable),
-    reply_json_dict(JSONable).
-
-facts_from_json(List, Facts) :-
-    is_list(List),
-    !,
-    findall(Fact,
-            (member(Item, List), atom_string(Name, Item.name), Value = Item.value, Fact =.. [Name, Value]),
-            Facts).
-facts_from_json(_, Facts) :-
-    facts:default_facts(Facts).
+    http_read_json_dict(Request, Body),
+    (   is_dict(Body),
+        get_dict(facts, Body, Input)
+    ->  (   facts:facts_from_json(Input, Facts, Problem)
+        ->  (   var(Problem)
+            ->  audit_engine:audit(Facts, Result),
+                export:result_jsonable(Result, JSONable),
+                reply_json_dict(JSONable)
+            ;   reply_problem(Request, 400, Problem)
+            )
+        ;   reply_problem(Request, 400, "facts must be an object or a list of {name, value} items.")
+        )
+    ;   reply_problem(Request, 400, "The body must be a JSON object with a facts field.")
+    ).
 
 layout_page(Title, UserType, Body) -->
     html([
