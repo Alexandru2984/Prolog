@@ -1,4 +1,4 @@
-:- module(http_helper, [start/0, stop/0, get/3, post_form/4, post_json/4, raw/2, reply_contains/2]).
+:- module(http_helper, [start/0, stop/0, get/3, idle_connection/1, post_form/4, post_json/4, raw/2, reply_contains/2]).
 
 /* Runs the real server on a free loopback port with a temporary data dir. */
 
@@ -10,7 +10,6 @@
 :- use_module(library(readutil)).
 :- use_module(library(utf8)).
 :- use_module('../src/http_routes').
-:- use_module('../src/request_guard').
 :- use_module('../src/persistence').
 :- use_module('../src/rate_limit').
 
@@ -24,7 +23,7 @@ start :-
     tmp_file(prolog_security, Dir),
     make_directory_path(Dir),
     set_exports_dir(Dir),
-    http_server(serve, [port(localhost:Port), workers(4), silent(true)]),
+    open_server(localhost:Port, 4),
     assertz(running(Port, Dir)).
 
 stop :-
@@ -65,6 +64,18 @@ raw(Text, reply(Status, Response)) :-
         close(Stream, [force(true)])),
     split_string(Response, " ", "", [_, Code|_]),
     number_string(Status, Code).
+
+%!  idle_connection(-Stream)
+%
+%   A connection that got its reply and now stays open without a request.
+
+idle_connection(Stream) :-
+    running(Port, _),
+    tcp_connect(localhost:Port, Stream, []),
+    set_stream(Stream, timeout(8)),
+    format(Stream, "GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n", []),
+    flush_output(Stream),
+    peek_string(Stream, 15, _).
 
 reply_contains(reply(_, Text), Part) :-
     sub_string(Text, _, _, _, Part),

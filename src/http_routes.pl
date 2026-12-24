@@ -1,4 +1,4 @@
-:- module(http_routes, [start_server/2]).
+:- module(http_routes, [start_server/2, open_server/2]).
 
 :- use_module(library(http/thread_httpd)).
 :- use_module(library(http/http_dispatch)).
@@ -53,6 +53,15 @@ health(_Request) :-
     format('Cache-Control: no-store~nContent-type: text/plain~n~nok~n').
 
 start_server(Host, Port) :-
-    http_server(serve, [port(Host:Port), workers(12), timeout(15), keep_alive_timeout(5), silent(true)]),
+    open_server(Host:Port, 12),
     format(user_error, 'Prolog Security listening on http://~w:~w/~n', [Host, Port]),
     thread_get_message(_).
+
+%!  open_server(+Address, +Workers)
+%
+%   An idle keep-alive connection holds a worker until it times out, so a dozen
+%   of them would stop the site.  Nginx opens a new connection per request and
+%   loses nothing by the short wait.
+
+open_server(Address, Workers) :-
+    http_server(serve, [port(Address), workers(Workers), timeout(15), keep_alive_timeout(0.2), silent(true)]).

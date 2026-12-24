@@ -21,6 +21,11 @@ login(Header) :-
     Reply = reply(303, _),
     cookie(Reply, Header).
 
+test(idle_connections_do_not_block, [cleanup(maplist(close, Streams))]) :-
+    length(Streams, 4),                        % as many as the test server has workers
+    maplist(idle_connection, Streams),
+    get_time(T0), get('/healthz', [], reply(Status, _)), get_time(T1),
+    assertion(Status == 200), assertion(T1 - T0 < 2).
 test(post_without_length_is_refused_at_once) :-
     get_time(T0),
     raw("POST /login HTTP/1.1\r\nHost: localhost\r\n\r\n", reply(Status, _)),

@@ -22,6 +22,7 @@ All findings below are fixed. Each fix has a regression test unless noted.
 | 6 | Medium | API input created arbitrary facts | From source |
 | 7 | Low | Sessions had no absolute lifetime | From source |
 | 8 | Low | Report files could collide or fail on long names | Reproduced |
+| 9 | Low | Idle connections on the server itself blocked all workers | Reproduced |
 
 ### 1. A POST without a length blocked a worker
 
@@ -57,6 +58,10 @@ An active session never expired. It now ends 12 hours after login.
 
 Two reports saved in the same second overwrote each other, and a 400-character name caused a 500. Names are now bounded and files are created without overwriting.
 
+### 9. Idle connections blocked all workers
+
+Found during a second round of tests on the same day. An open connection without a request held a worker for five seconds, so twelve of them stopped the site: the next request took 5,006 ms. The port listens on loopback only and Nginx closes its connection after each reply, so this needed access to the server. An idle connection now holds a worker for 0.2 seconds; the same measurement gives 203 ms.
+
 ## Correctness problems with security impact
 
 These gave users false assurance:
@@ -88,6 +93,6 @@ Cookies are `SameSite=Strict`, and form posts from another origin are refused. A
 
 ## Verification
 
-- 139 Prolog unit and HTTP tests pass locally and in the pinned SWI-Prolog 9.2.9 image used by CI.
+- 140 Prolog unit and HTTP tests pass locally and in the pinned SWI-Prolog 9.2.9 image used by CI.
 - 28 random audits give the same findings, scores, and shortest attack path in the browser engine and in Prolog.
 - 16 browser scenarios (8 flows at desktop and mobile width) pass under the production Content Security Policy. They were run by hand and are not part of CI.
