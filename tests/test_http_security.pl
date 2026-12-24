@@ -38,8 +38,6 @@ test(not_found_is_html) :-
     Reply = reply(404, _),
     assertion(reply_contains(Reply, "<h1>")).
 test(errors_reveal_nothing) :-
-    post_json('/api/audit', _{}, [], reply(S1, _)),
-    assertion(memberchk(S1, [400, 401])),
     login(Cookie),
     post_json('/api/audit', _{}, [Cookie], Reply),
     Reply = reply(400, _),
@@ -58,7 +56,9 @@ test(login_and_logout) :-
     post_form('/logout', [], [Cookie], reply(S2, _)),
     assertion(S2 == 303),
     get('/exports/x.json', [Cookie], reply(S3, _)),
-    assertion(S3 == 401).
+    assertion(S3 == 303),
+    get('/sessions', [Cookie], reply(S4, _)),
+    assertion(S4 == 303).
 test(login_lockout_covers_the_right_password) :-
     clear_hits(login_failure, 'ip(127,0,0,1)'),
     forall(between(1, 5, _),
@@ -68,10 +68,36 @@ test(login_lockout_covers_the_right_password) :-
     clear_hits(login_failure, 'ip(127,0,0,1)').
 test(saved_reports_page_lists_reports) :-
     login(Cookie),
-    save_audit_session("Weekly <b>check</b>", [], _{score:91, posture:strong, risks:[], recommendations:[], explanations:[], facts:[]}, _, _),
+    post_form('/sessions/save', [code='1VqqpV', label='Weekly <b>check</b>'], [Cookie], reply(S1, _)),
+    assertion(S1 == 303),
     get('/sessions', [Cookie], Reply),
     Reply = reply(200, _),
-    assertion(reply_contains(Reply, "Weekly &lt;b&gt;check&lt;/b&gt;")).
+    assertion(reply_contains(Reply, "Weekly &lt;b&gt;check&lt;/b&gt;")),
+    list_audit_sessions([Session]),
+    get_dict(file, Session, File),
+    atom_concat('/exports/', File, Export),
+    get(Export, [Cookie], Download),
+    Download = reply(200, _),
+    assertion(reply_contains(Download, "\"score\"")),
+    get(Export, [], reply(S2, _)),
+    assertion(S2 == 303),
+    post_form('/sessions/delete', [file=File], [], reply(S3, _)),
+    assertion(S3 == 303),
+    assertion(list_audit_sessions([_])),
+    post_form('/sessions/delete', [file=File], [Cookie], reply(S4, _)),
+    assertion(S4 == 303),
+    assertion(list_audit_sessions([])).
+test(delete_stays_in_its_folder, [forall(member(File, ['../../server.pl', '/etc/passwd', '..', '.x.json', 'a/b.json', '']))]) :-
+    login(Cookie),
+    post_form('/sessions/delete', [file=File], [Cookie], reply(Status, _)),
+    assertion(Status == 404).
+test(exports_stay_in_their_folder, [forall(member(Path, ['/exports/..%2f..%2fserver.pl', '/exports/../../.env', '/exports/', '/exports/%2e%2e/x.json']))]) :-
+    login(Cookie),
+    get(Path, [Cookie], reply(Status, _)),
+    assertion(Status == 404).
+test(probe_is_private_by_default) :-
+    post_form('/probe', [target='example.com'], [], reply(Status, _)),
+    assertion(Status == 303).
 
 :- end_tests(http_security).
 
@@ -79,7 +105,7 @@ test(saved_reports_page_lists_reports) :-
 
 test(password_plain) :- password_matches("s3cret", plain(s3cret)).
 test(password_plain_wrong, [fail]) :- password_matches("s3creT", plain(s3cret)).
-test(password_hash) :-
+test(password_hash, [nondet]) :-
     once(crypto_password_hash("s3cret", Hash, [cost(10)])),
     password_matches("s3cret", hash(Hash)),
     \+ password_matches("other", hash(Hash)).

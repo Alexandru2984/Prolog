@@ -8,6 +8,7 @@
 :- use_module(library(uri)).
 :- use_module(library(filesex)).
 :- use_module(library(readutil)).
+:- use_module(library(utf8)).
 :- use_module('../src/http_routes').
 :- use_module('../src/request_guard').
 :- use_module('../src/persistence').
@@ -57,7 +58,9 @@ raw(Text, reply(Status, Response)) :-
             set_stream(Stream, timeout(8)),
             write(Stream, Text),
             flush_output(Stream),
-            read_string(Stream, _, Response)
+            set_stream(Stream, encoding(octet)),
+            read_string(Stream, _, Bytes),
+            decoded(Bytes, Response)
         ),
         close(Stream, [force(true)])),
     split_string(Response, " ", "", [_, Code|_]),
@@ -66,3 +69,12 @@ raw(Text, reply(Status, Response)) :-
 reply_contains(reply(_, Text), Part) :-
     sub_string(Text, _, _, _, Part),
     !.
+
+%   Fonts and images stay as bytes; everything else is checked UTF-8.
+decoded(Bytes, Text) :-
+    (   sub_string(Bytes, _, _, _, "charset=UTF-8")
+    ->  string_codes(Bytes, Codes),
+        phrase(utf8_codes(TextCodes), Codes),
+        string_codes(Text, TextCodes)
+    ;   Text = Bytes
+    ).

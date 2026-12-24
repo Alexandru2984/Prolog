@@ -15,6 +15,7 @@
 :- use_module(test_http_security).
 :- use_module(test_analyzer).
 :- use_module(test_console).
+:- use_module(test_pages).
 
 run_tests :-
     plunit:run_tests,

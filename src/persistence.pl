@@ -72,7 +72,7 @@ list_audit_sessions(Sessions) :-
     ;   Sessions = []
     ).
 
-session_summary(File, _{file:File, label:Label, saved_at:SavedAt, score:Score, posture:Posture}) :-
+session_summary(File, _{file:File, label:Label, saved_at:SavedAt, score:Score, posture:Posture, code:Code}) :-
     (   catch(load_audit_session(File, Saved), _, fail),
         is_dict(Saved)
     ->  true
@@ -81,7 +81,8 @@ session_summary(File, _{file:File, label:Label, saved_at:SavedAt, score:Score, p
     default_value(Saved, label, File, Label),
     default_value(Saved, saved_at, "", SavedAt),
     default_value(Saved, score, "", Score),
-    default_value(Saved, posture, "unreadable", Posture).
+    default_value(Saved, posture, "unreadable", Posture),
+    default_value(Saved, code, "", Code).
 
 default_value(Dict, Key, Default, Value) :-
     ( get_dict(Key, Dict, Value0) -> Value = Value0 ; Value = Default ).
