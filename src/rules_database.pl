@@ -1,13 +1,10 @@
-:- module(rules_database, [risk/3]).
+:- module(rules_database, [rule/3]).
 
-has(Facts, Term) :- memberchk(Term, Facts).
-
-risk(F, critical, database_public_weak_firewall) :-
-    has(F, postgres_publicly_exposed(true)),
-    has(F, weak_firewall_posture(true)).
-risk(F, high, postgres_public_exposure) :-
-    has(F, postgres_publicly_exposed(true)).
-risk(F, medium, database_tls_not_required) :-
-    has(F, public_app(true)),
-    has(F, database_in_use(true)),
-    has(F, database_requires_tls(false)).
+rule(database_public_weak_firewall, critical,
+     [ postgres_publicly_exposed(true), weak_firewall_posture(true) ]).
+rule(postgres_public_exposure, high,
+     [ postgres_publicly_exposed(true) ]).
+rule(database_tls_not_required, medium,
+     [ public_app(true), database_in_use(true), database_requires_tls(false) ]).
+rule(cache_publicly_exposed, critical,
+     [ cache_publicly_exposed(true) ]).

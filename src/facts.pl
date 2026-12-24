@@ -1,44 +1,143 @@
 :- module(facts, [
+    fact/5,
     known_fact/2,
+    fact_group/2,
+    worst_value/2,
     default_facts/1,
     sample_profile/3,
+    profile_summary/2,
     facts_from_json/3
 ]).
 
 :- use_module(library(lists)).
 
-known_fact(ssh_password_login_enabled, 'SSH password login enabled').
-known_fact(ssh_port_public, 'SSH reachable from the public internet').
-known_fact(ssh_root_login_enabled, 'SSH root login enabled').
-known_fact(nginx_reverse_proxy_enabled, 'Nginx reverse proxy enabled').
-known_fact(nginx_has_hsts, 'Nginx sends HSTS').
-known_fact(nginx_has_csp, 'Nginx/app sends CSP').
-known_fact(nginx_has_security_headers, 'Nginx sends baseline security headers').
-known_fact(https_enabled, 'HTTPS enabled').
-known_fact(tls_auto_renewal_enabled, 'TLS auto-renewal enabled').
-known_fact(tls_modern_protocols_only, 'TLS uses modern protocols only').
-known_fact(cloudflare_proxy_enabled, 'Cloudflare proxy enabled').
-known_fact(origin_ip_exposed, 'Origin IP exposed').
-known_fact(app_bound_to_public_interface, 'App bound to public interface').
-known_fact(public_app, 'Application is publicly reachable').
-known_fact(debug_mode_enabled, 'Debug mode enabled').
-known_fact(default_admin_path_enabled, 'Default admin path enabled').
-known_fact(app_has_rate_limiting, 'Application has rate limiting').
-known_fact(database_in_use, 'Application uses a database connection').
-known_fact(postgres_publicly_exposed, 'PostgreSQL publicly exposed').
-known_fact(database_requires_tls, 'Database requires TLS').
-known_fact(weak_firewall_posture, 'Firewall posture is weak').
-known_fact(exposes_phpmyadmin, 'phpMyAdmin exposed').
-known_fact(exposes_env_file, '.env file exposed').
-known_fact(exposes_git_directory, '.git directory exposed').
-known_fact(uploads_enabled, 'Uploads enabled').
-known_fact(upload_extension_validation, 'Upload extension validation enabled').
-known_fact(upload_size_limit, 'Upload size limit configured').
-known_fact(has_backups, 'Backups configured').
-known_fact(backups_tested, 'Backups tested').
-known_fact(has_monitoring, 'Monitoring configured').
-known_fact(has_log_rotation, 'Log rotation configured').
-known_fact(production_service, 'Production service').
+%!  fact(?Name, ?Group, ?Label, ?Safe, ?Hint)
+%
+%   Everything the expert system can be told.  Safe is the value that never
+%   raises a risk on its own, or neutral.
+%
+%   Clause order is part of the public permalink format (see permalink.pl):
+%   append new facts at the end, never reorder or remove.
+
+fact(ssh_password_login_enabled, ssh, 'SSH password login enabled', false,
+     'PasswordAuthentication is yes, or missing, in sshd_config.').
+fact(ssh_port_public, ssh, 'SSH reachable from the public internet', false,
+     'Anyone can open a connection to your SSH port, without a VPN or an address allowlist.').
+fact(ssh_root_login_enabled, ssh, 'SSH root login enabled', false,
+     'PermitRootLogin is yes in sshd_config.').
+fact(nginx_reverse_proxy_enabled, proxy, 'Nginx reverse proxy enabled', true,
+     'Visitors reach the application through Nginx, or a similar proxy, and never directly.').
+fact(nginx_has_hsts, proxy, 'Nginx sends HSTS', true,
+     'Responses carry a Strict-Transport-Security header.').
+fact(nginx_has_csp, proxy, 'Nginx or the app sends a CSP', true,
+     'Responses carry a Content-Security-Policy header.').
+fact(nginx_has_security_headers, proxy, 'Baseline security headers sent', true,
+     'Responses carry X-Content-Type-Options and Referrer-Policy or X-Frame-Options.').
+fact(https_enabled, tls, 'HTTPS enabled', true,
+     'The site loads over https:// with a certificate browsers accept.').
+fact(tls_auto_renewal_enabled, tls, 'TLS certificates renew automatically', true,
+     'Certbot, Caddy, or your provider renews certificates without you.').
+fact(tls_modern_protocols_only, tls, 'Only TLS 1.2 and 1.3 accepted', true,
+     'ssl_protocols does not list TLSv1 or TLSv1.1.').
+fact(cloudflare_proxy_enabled, edge, 'Cloudflare proxy enabled', true,
+     'The DNS record is proxied (orange cloud).').
+fact(origin_ip_exposed, edge, 'Origin IP exposed', false,
+     'The server answers web requests that do not come through Cloudflare.').
+fact(app_bound_to_public_interface, app, 'App bound to a public interface', false,
+     'The application listens on 0.0.0.0 or a public address instead of 127.0.0.1.').
+fact(public_app, app, 'Application is publicly reachable', neutral,
+     'Anyone on the internet can open it.').
+fact(debug_mode_enabled, app, 'Debug mode enabled', false,
+     'Errors show stack traces or an interactive debugger.').
+fact(default_admin_path_enabled, app, 'Default admin path enabled', false,
+     'The admin area sits at a well-known address such as /admin or /wp-admin.').
+fact(app_has_rate_limiting, app, 'Application has rate limiting', true,
+     'Repeated requests from one client get slowed down or refused.').
+fact(database_in_use, data, 'Application uses a database', neutral,
+     'PostgreSQL, MySQL, MongoDB, or similar.').
+fact(postgres_publicly_exposed, data, 'PostgreSQL publicly exposed', false,
+     'Port 5432 answers from the internet.').
+fact(database_requires_tls, data, 'Database requires TLS', true,
+     'The database refuses connections that are not encrypted.').
+fact(weak_firewall_posture, data, 'Firewall allows more than it should', false,
+     'There is no firewall, or it leaves unneeded ports open.').
+fact(exposes_phpmyadmin, data, 'phpMyAdmin exposed', false,
+     'phpMyAdmin, Adminer, or a similar tool opens from the internet.').
+fact(exposes_env_file, data, '.env file exposed', false,
+     'Opening /.env in a browser returns the file.').
+fact(exposes_git_directory, data, '.git directory exposed', false,
+     'Opening /.git/HEAD in a browser returns the file.').
+fact(uploads_enabled, uploads, 'File uploads enabled', neutral,
+     'Users can send files to the application.').
+fact(upload_extension_validation, uploads, 'Upload types validated', true,
+     'The server accepts only an explicit list of file types.').
+fact(upload_size_limit, uploads, 'Upload size limited', true,
+     'Files over a fixed size are refused.').
+fact(has_backups, backups, 'Backups configured', true,
+     'Data is copied automatically on a schedule.').
+fact(backups_tested, backups, 'Backups tested', true,
+     'You have restored from a backup and it worked.').
+fact(has_monitoring, monitoring, 'Monitoring configured', true,
+     'Something tells you when the service goes down.').
+fact(has_log_rotation, monitoring, 'Log rotation configured', true,
+     'Old logs are compressed and deleted on their own.').
+fact(production_service, monitoring, 'Production service', neutral,
+     'Real users or a business depend on it.').
+fact(http_redirects_to_https, tls, 'HTTP redirects to HTTPS', true,
+     'Opening the http:// address lands on https://.').
+fact(ssh_bruteforce_protection, ssh, 'SSH login attempts limited', true,
+     'fail2ban, CrowdSec, or a firewall rule blocks repeated failures.').
+fact(app_runs_as_root, app, 'App runs as root', false,
+     'The process runs as root, on the host or inside its container.').
+fact(admin_mfa_enabled, app, 'Admin accounts use two factors', true,
+     'Admins confirm a login with an app, a passkey, or a hardware key.').
+fact(session_cookies_hardened, app, 'Session cookies are Secure and HttpOnly', true,
+     'The login cookie carries both flags.').
+fact(cache_publicly_exposed, data, 'Redis or similar publicly exposed', false,
+     'Redis, Memcached, MongoDB, or Elasticsearch answers from the internet.').
+fact(secrets_in_repository, data, 'Secrets committed to the repository', false,
+     'Passwords or API keys are in Git, or were in an earlier commit.').
+fact(docker_in_use, containers, 'Docker in use', neutral,
+     'Any part of the service runs in containers.').
+fact(docker_api_exposed, containers, 'Docker API reachable over the network', false,
+     'dockerd listens on TCP port 2375 or 2376.').
+fact(docker_socket_mounted, containers, 'Docker socket mounted in a container', false,
+     'A container has /var/run/docker.sock as a volume.').
+fact(containers_privileged, containers, 'Privileged containers running', false,
+     'A container uses privileged: true or --privileged.').
+fact(os_auto_updates, updates, 'System security updates install automatically', true,
+     'unattended-upgrades, dnf-automatic, or similar is on.').
+fact(dependency_scanning, updates, 'Dependencies checked for known flaws', true,
+     'Dependabot, npm audit, pip-audit, or similar runs regularly.').
+fact(backups_offsite, backups, 'Backups stored on another machine', true,
+     'A copy lives where an intruder on this server cannot delete it.').
+fact(sends_email, email, 'The domain sends email', neutral,
+     'Mail leaves with your domain in the From address.').
+fact(domain_has_dmarc, email, 'DMARC policy published', true,
+     'A TXT record exists at _dmarc.yourdomain.').
+
+known_fact(Name, Label) :- fact(Name, _, Label, _, _).
+
+fact_group(ssh, 'SSH access').
+fact_group(proxy, 'Reverse proxy and headers').
+fact_group(tls, 'HTTPS and certificates').
+fact_group(edge, 'Cloudflare and origin').
+fact_group(app, 'Application').
+fact_group(data, 'Data and secrets').
+fact_group(uploads, 'File uploads').
+fact_group(containers, 'Containers').
+fact_group(updates, 'Updates').
+fact_group(backups, 'Backups').
+fact_group(monitoring, 'Monitoring').
+fact_group(email, 'Email').
+
+%!  worst_value(?Name, -Value)
+%
+%   The value to assume when judging how bad an unanswered fact could be.
+
+worst_value(Name, Value) :-
+    fact(Name, _, _, Safe, _),
+    ( Safe == true -> Value = false ; Value = true ).
 
 default_facts([
     ssh_password_login_enabled(false),
@@ -75,90 +174,69 @@ default_facts([
     production_service(true)
 ]).
 
-sample_profile(generic_hardened_vps, 'Generic hardened VPS', [
-    ssh_password_login_enabled(false), ssh_port_public(true), ssh_root_login_enabled(false),
-    nginx_reverse_proxy_enabled(true), nginx_has_hsts(true), nginx_has_csp(true),
-    nginx_has_security_headers(true), https_enabled(true), tls_auto_renewal_enabled(true),
-    tls_modern_protocols_only(true), cloudflare_proxy_enabled(true), origin_ip_exposed(false),
-    app_bound_to_public_interface(false), public_app(true), debug_mode_enabled(false),
-    default_admin_path_enabled(false), app_has_rate_limiting(true),
-    database_in_use(false),
-    postgres_publicly_exposed(false), database_requires_tls(true), weak_firewall_posture(false),
-    exposes_phpmyadmin(false), exposes_env_file(false), exposes_git_directory(false),
-    uploads_enabled(false), upload_extension_validation(true), upload_size_limit(true),
-    has_backups(true), backups_tested(true), has_monitoring(true), has_log_rotation(true),
-    production_service(true)
-]).
-sample_profile(weak_vps, 'Weak VPS', [
-    ssh_password_login_enabled(true), ssh_port_public(true), ssh_root_login_enabled(true),
-    nginx_reverse_proxy_enabled(false), nginx_has_hsts(false), nginx_has_csp(false),
-    nginx_has_security_headers(false), https_enabled(false), tls_auto_renewal_enabled(false),
-    tls_modern_protocols_only(false), cloudflare_proxy_enabled(false), origin_ip_exposed(true),
-    app_bound_to_public_interface(true), public_app(true), debug_mode_enabled(true),
-    default_admin_path_enabled(true), app_has_rate_limiting(false),
-    database_in_use(true),
-    postgres_publicly_exposed(true), database_requires_tls(false), weak_firewall_posture(true),
-    exposes_phpmyadmin(true), exposes_env_file(true), exposes_git_directory(true),
-    uploads_enabled(true), upload_extension_validation(false), upload_size_limit(false),
-    has_backups(false), backups_tested(false), has_monitoring(false), has_log_rotation(false),
-    production_service(true)
-]).
-sample_profile(django_nginx, 'Django app behind Nginx', [
-    ssh_password_login_enabled(false), ssh_port_public(true), ssh_root_login_enabled(false),
-    nginx_reverse_proxy_enabled(true), nginx_has_hsts(true), nginx_has_csp(false),
-    nginx_has_security_headers(true), https_enabled(true), tls_auto_renewal_enabled(true),
-    tls_modern_protocols_only(true), cloudflare_proxy_enabled(false), origin_ip_exposed(true),
-    app_bound_to_public_interface(false), public_app(true), debug_mode_enabled(false),
-    default_admin_path_enabled(true), app_has_rate_limiting(true),
-    database_in_use(true),
-    postgres_publicly_exposed(false), database_requires_tls(false), weak_firewall_posture(false),
-    exposes_phpmyadmin(false), exposes_env_file(false), exposes_git_directory(false),
-    uploads_enabled(true), upload_extension_validation(true), upload_size_limit(true),
-    has_backups(true), backups_tested(false), has_monitoring(true), has_log_rotation(true),
-    production_service(true)
-]).
-sample_profile(shiny_r_nginx, 'Shiny/R app behind Nginx', [
-    ssh_password_login_enabled(false), ssh_port_public(true), ssh_root_login_enabled(false),
-    nginx_reverse_proxy_enabled(true), nginx_has_hsts(true), nginx_has_csp(false),
-    nginx_has_security_headers(true), https_enabled(true), tls_auto_renewal_enabled(true),
-    tls_modern_protocols_only(true), cloudflare_proxy_enabled(false), origin_ip_exposed(true),
-    app_bound_to_public_interface(false), public_app(true), debug_mode_enabled(false),
-    default_admin_path_enabled(false), app_has_rate_limiting(false),
-    database_in_use(false),
-    postgres_publicly_exposed(false), database_requires_tls(false), weak_firewall_posture(false),
-    exposes_phpmyadmin(false), exposes_env_file(false), exposes_git_directory(false),
-    uploads_enabled(false), upload_extension_validation(true), upload_size_limit(true),
-    has_backups(true), backups_tested(false), has_monitoring(true), has_log_rotation(true),
-    production_service(true)
-]).
-sample_profile(static_cloudflare, 'Static site behind Cloudflare', [
-    ssh_password_login_enabled(false), ssh_port_public(true), ssh_root_login_enabled(false),
-    nginx_reverse_proxy_enabled(true), nginx_has_hsts(true), nginx_has_csp(true),
-    nginx_has_security_headers(true), https_enabled(true), tls_auto_renewal_enabled(true),
-    tls_modern_protocols_only(true), cloudflare_proxy_enabled(true), origin_ip_exposed(false),
-    app_bound_to_public_interface(false), public_app(true), debug_mode_enabled(false),
-    default_admin_path_enabled(false), app_has_rate_limiting(true),
-    database_in_use(false),
-    postgres_publicly_exposed(false), database_requires_tls(false), weak_firewall_posture(false),
-    exposes_phpmyadmin(false), exposes_env_file(false), exposes_git_directory(false),
-    uploads_enabled(false), upload_extension_validation(true), upload_size_limit(true),
-    has_backups(true), backups_tested(true), has_monitoring(true), has_log_rotation(true),
-    production_service(true)
-]).
-sample_profile(api_uploads, 'API service with uploads', [
-    ssh_password_login_enabled(false), ssh_port_public(true), ssh_root_login_enabled(false),
-    nginx_reverse_proxy_enabled(true), nginx_has_hsts(true), nginx_has_csp(false),
-    nginx_has_security_headers(true), https_enabled(true), tls_auto_renewal_enabled(true),
-    tls_modern_protocols_only(true), cloudflare_proxy_enabled(true), origin_ip_exposed(false),
-    app_bound_to_public_interface(false), public_app(true), debug_mode_enabled(false),
-    default_admin_path_enabled(false), app_has_rate_limiting(false),
-    database_in_use(true),
-    postgres_publicly_exposed(false), database_requires_tls(true), weak_firewall_posture(false),
-    exposes_phpmyadmin(false), exposes_env_file(false), exposes_git_directory(false),
-    uploads_enabled(true), upload_extension_validation(false), upload_size_limit(true),
-    has_backups(true), backups_tested(false), has_monitoring(true), has_log_rotation(true),
-    production_service(true)
-]).
+%!  sample_profile(?Id, ?Label, -Facts)
+%
+%   A profile is every safe value plus the exceptions listed for it.
+
+sample_profile(Id, Label, Facts) :-
+    profile(Id, Label, _, Exceptions),
+    findall(Fact,
+            (   fact(Name, _, _, Safe, _),
+                Exception =.. [Name, _],
+                (   memberchk(Exception, Exceptions)
+                ->  Fact = Exception
+                ;   ( Safe == neutral -> Value = false ; Value = Safe ),
+                    Fact =.. [Name, Value]
+                )
+            ),
+            Facts).
+
+profile_summary(Id, Summary) :- profile(Id, _, Summary, _).
+
+profile(generic_hardened_vps, 'Generic hardened VPS',
+        'Key-only SSH, headers in place, tested backups.',
+        [ ssh_port_public(true), public_app(true), production_service(true) ]).
+profile(weak_vps, 'Weak VPS',
+        'Everything left open. Useful for seeing how findings chain together.',
+        [ ssh_password_login_enabled(true), ssh_port_public(true), ssh_root_login_enabled(true),
+          nginx_reverse_proxy_enabled(false), nginx_has_hsts(false), nginx_has_csp(false),
+          nginx_has_security_headers(false), https_enabled(false), tls_auto_renewal_enabled(false),
+          tls_modern_protocols_only(false), cloudflare_proxy_enabled(false), origin_ip_exposed(true),
+          app_bound_to_public_interface(true), public_app(true), debug_mode_enabled(true),
+          default_admin_path_enabled(true), app_has_rate_limiting(false), database_in_use(true),
+          postgres_publicly_exposed(true), database_requires_tls(false), weak_firewall_posture(true),
+          exposes_phpmyadmin(true), exposes_env_file(true), exposes_git_directory(true),
+          uploads_enabled(true), upload_extension_validation(false), upload_size_limit(false),
+          has_backups(false), backups_tested(false), has_monitoring(false), has_log_rotation(false),
+          production_service(true), http_redirects_to_https(false), ssh_bruteforce_protection(false),
+          app_runs_as_root(true), admin_mfa_enabled(false), session_cookies_hardened(false),
+          cache_publicly_exposed(true), secrets_in_repository(true), docker_in_use(true),
+          docker_api_exposed(true), docker_socket_mounted(true), containers_privileged(true),
+          os_auto_updates(false), dependency_scanning(false), backups_offsite(false),
+          sends_email(true), domain_has_dmarc(false) ]).
+profile(django_nginx, 'Django app behind Nginx',
+        'A tidy setup with the usual gaps: /admin, no CSP, backups never restored.',
+        [ ssh_port_public(true), nginx_has_csp(false), cloudflare_proxy_enabled(false),
+          origin_ip_exposed(true), public_app(true), default_admin_path_enabled(true),
+          database_in_use(true), database_requires_tls(false), uploads_enabled(true),
+          backups_tested(false), production_service(true), admin_mfa_enabled(false),
+          dependency_scanning(false), backups_offsite(false), sends_email(true) ]).
+profile(shiny_r_nginx, 'Shiny or R app behind Nginx',
+        'An internal dashboard that went public: no rate limits, no CSP.',
+        [ ssh_port_public(true), nginx_has_csp(false), cloudflare_proxy_enabled(false),
+          origin_ip_exposed(true), public_app(true), app_has_rate_limiting(false),
+          database_requires_tls(false), backups_tested(false), production_service(true),
+          dependency_scanning(false) ]).
+profile(static_cloudflare, 'Static site behind Cloudflare',
+        'Little to attack. SSH is the only door left.',
+        [ ssh_port_public(true), public_app(true), database_requires_tls(false),
+          production_service(true) ]).
+profile(api_uploads, 'API service with uploads',
+        'Takes files from strangers without checking their type.',
+        [ ssh_port_public(true), nginx_has_csp(false), public_app(true),
+          app_has_rate_limiting(false), database_in_use(true), uploads_enabled(true),
+          upload_extension_validation(false), backups_tested(false), production_service(true),
+          docker_in_use(true), app_runs_as_root(true) ]).
 
 %!  facts_from_json(+Input, -Facts, -Problem) is semidet.
 %

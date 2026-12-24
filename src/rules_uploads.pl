@@ -1,10 +1,6 @@
-:- module(rules_uploads, [risk/3]).
+:- module(rules_uploads, [rule/3]).
 
-has(Facts, Term) :- memberchk(Term, Facts).
-
-risk(F, high, unsafe_upload_extensions) :-
-    has(F, uploads_enabled(true)),
-    has(F, upload_extension_validation(false)).
-risk(F, medium, missing_upload_size_limit) :-
-    has(F, uploads_enabled(true)),
-    has(F, upload_size_limit(false)).
+rule(unsafe_upload_extensions, high,
+     [ uploads_enabled(true), upload_extension_validation(false) ]).
+rule(missing_upload_size_limit, medium,
+     [ uploads_enabled(true), upload_size_limit(false) ]).

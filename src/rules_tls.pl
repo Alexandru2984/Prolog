@@ -1,16 +1,12 @@
-:- module(rules_tls, [risk/3]).
+:- module(rules_tls, [rule/3]).
 
-has(Facts, Term) :- memberchk(Term, Facts).
-
-risk(F, high, missing_https) :-
-    has(F, public_app(true)),
-    has(F, https_enabled(false)).
-risk(F, medium, missing_hsts) :-
-    has(F, https_enabled(true)),
-    has(F, nginx_has_hsts(false)).
-risk(F, medium, tls_no_auto_renewal) :-
-    has(F, https_enabled(true)),
-    has(F, tls_auto_renewal_enabled(false)).
-risk(F, high, legacy_tls_protocols) :-
-    has(F, https_enabled(true)),
-    has(F, tls_modern_protocols_only(false)).
+rule(missing_https, high,
+     [ public_app(true), https_enabled(false) ]).
+rule(missing_hsts, medium,
+     [ https_enabled(true), nginx_has_hsts(false) ]).
+rule(http_not_redirected, medium,
+     [ https_enabled(true), http_redirects_to_https(false) ]).
+rule(tls_no_auto_renewal, medium,
+     [ https_enabled(true), tls_auto_renewal_enabled(false) ]).
+rule(legacy_tls_protocols, high,
+     [ https_enabled(true), tls_modern_protocols_only(false) ]).

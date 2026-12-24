@@ -1,14 +1,8 @@
-:- module(rules_cloudflare, [risk/3]).
+:- module(rules_cloudflare, [rule/3]).
 
-has(Facts, Term) :- memberchk(Term, Facts).
-
-risk(F, high, origin_exposed_without_proxy) :-
-    has(F, cloudflare_proxy_enabled(false)),
-    has(F, origin_ip_exposed(true)),
-    has(F, public_app(true)).
-risk(F, medium, cloudflare_proxy_disabled) :-
-    has(F, cloudflare_proxy_enabled(false)),
-    has(F, public_app(true)).
-risk(F, medium, origin_ip_exposed) :-
-    has(F, cloudflare_proxy_enabled(true)),
-    has(F, origin_ip_exposed(true)).
+rule(origin_exposed_without_proxy, high,
+     [ cloudflare_proxy_enabled(false), origin_ip_exposed(true), public_app(true) ]).
+rule(cloudflare_proxy_disabled, medium,
+     [ cloudflare_proxy_enabled(false), public_app(true) ]).
+rule(origin_ip_exposed, medium,
+     [ cloudflare_proxy_enabled(true), origin_ip_exposed(true) ]).

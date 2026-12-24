@@ -80,7 +80,7 @@ test(saved_reports_page_lists_reports) :-
 test(password_plain) :- password_matches("s3cret", plain(s3cret)).
 test(password_plain_wrong, [fail]) :- password_matches("s3creT", plain(s3cret)).
 test(password_hash) :-
-    crypto_password_hash("s3cret", Hash, [cost(10)]),
+    once(crypto_password_hash("s3cret", Hash, [cost(10)])),
     password_matches("s3cret", hash(Hash)),
     \+ password_matches("other", hash(Hash)).
 test(client_key_trusts_proxy_only) :-

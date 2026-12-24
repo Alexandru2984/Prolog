@@ -42,8 +42,7 @@ probe_target(Input, Facts, Observations) :-
     ).
 
 probe_host(Host, Facts, Observations) :-
-    concurrent_maplist([Scheme, Response]>>fetch(Scheme, Host, Response),
-                       [https, http], [Https, Http]),
+    concurrent_maplist(fetch, [https, http], [Host, Host], [Https, Http]),
     facts_from_responses(Https, Http, Facts),
     observations(Host, Https, Http, Observations).
 
@@ -413,6 +412,10 @@ atomics_to_string(Parts, Separator, String) :-
 %   Detected facts replace declared ones and are added when missing.
 
 merge_detected_facts(Base, Detected, Merged) :-
-    exclude([Fact]>>( functor(Fact, Name, 1), functor(Other, Name, 1), memberchk(Other, Detected) ),
-            Base, Kept),
+    exclude(redetected(Detected), Base, Kept),
     append(Kept, Detected, Merged).
+
+redetected(Detected, Fact) :-
+    functor(Fact, Name, 1),
+    functor(Other, Name, 1),
+    memberchk(Other, Detected).

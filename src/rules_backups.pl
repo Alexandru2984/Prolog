@@ -1,10 +1,8 @@
-:- module(rules_backups, [risk/3]).
+:- module(rules_backups, [rule/3]).
 
-has(Facts, Term) :- memberchk(Term, Facts).
-
-risk(F, high, no_backups_production) :-
-    has(F, production_service(true)),
-    has(F, has_backups(false)).
-risk(F, medium, backups_not_tested) :-
-    has(F, has_backups(true)),
-    has(F, backups_tested(false)).
+rule(no_backups_production, high,
+     [ production_service(true), has_backups(false) ]).
+rule(backups_not_tested, medium,
+     [ has_backups(true), backups_tested(false) ]).
+rule(backups_not_offsite, medium,
+     [ has_backups(true), backups_offsite(false) ]).

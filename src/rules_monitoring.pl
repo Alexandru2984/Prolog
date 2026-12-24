@@ -1,9 +1,6 @@
-:- module(rules_monitoring, [risk/3]).
+:- module(rules_monitoring, [rule/3]).
 
-has(Facts, Term) :- memberchk(Term, Facts).
-
-risk(F, medium, no_monitoring_production) :-
-    has(F, production_service(true)),
-    has(F, has_monitoring(false)).
-risk(F, low, missing_log_rotation) :-
-    has(F, has_log_rotation(false)).
+rule(no_monitoring_production, medium,
+     [ production_service(true), has_monitoring(false) ]).
+rule(missing_log_rotation, low,
+     [ has_log_rotation(false) ]).

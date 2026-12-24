@@ -7,6 +7,7 @@
 :- use_module(test_rules_cloudflare).
 :- use_module(test_rules_app).
 :- use_module(test_rules_database).
+:- use_module(test_engine).
 :- use_module(test_scoring).
 :- use_module(test_recommendations).
 :- use_module(test_export).
