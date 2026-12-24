@@ -93,9 +93,11 @@ The endpoints are `POST /api/v1/audit`, `POST /api/v1/analyze`, `POST /api/v1/qu
 ./scripts/run_tests.sh                               # Prolog units and HTTP tests on a free local port
 node tests/parity.test.js http://127.0.0.1:3050      # browser engine against a running server
 node tests/translation.test.js                       # Romanian texts of the browser script
+npm ci --prefix tests/browser                        # once, for the browser scenarios
+node tests/browser/browser.test.js http://127.0.0.1:3050
 ```
 
-CI runs all of them, the Prolog tests in the pinned SWI-Prolog 9.2.9 image, along with ShellCheck.
+The browser scenarios use the installed Google Chrome, or the browser named in `CHROME`, at desktop and phone width under the Content Security Policy from the Nginx template. CI runs all of the tests, the Prolog ones in the pinned SWI-Prolog 9.2.9 image, along with ShellCheck.
 
 ## Layout
 

@@ -28,7 +28,7 @@ jobs:
       - name: Check scripts
         run: |
           shellcheck scripts/*.sh
-          for file in public/js/*.js tests/*.js; do node --check "$file"; done
+          for file in public/js/*.js tests/*.js tests/browser/*.js; do node --check "$file"; done
           node tests/translation.test.js
 
       - name: Prolog tests
@@ -44,6 +44,11 @@ jobs:
 
       - name: Browser engine agrees with Prolog
         run: node tests/parity.test.js http://127.0.0.1:3050
+
+      - name: Browser scenarios
+        run: |
+          npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+          node tests/browser/browser.test.js http://127.0.0.1:3050
 
       - name: Server log
         if: failure()

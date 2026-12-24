@@ -89,10 +89,10 @@ Cookies are `SameSite=Strict`, and form posts from another origin are refused. A
 - **Report addresses contain the answers.** They appear in browser history and access logs. The site says so.
 - **The live check reveals the server's address** to the site it contacts. It is limited to the administrator unless `PUBLIC_PROBE=true`.
 - **The plain-text `APP_PASSWORD` still works.** Moving to `APP_PASSWORD_HASH` is recommended.
-- **Dependencies are not scanned automatically.** The application uses only libraries that ship with SWI-Prolog, so its updates arrive with the system package.
+- **Dependencies are not scanned automatically.** The application uses only libraries that ship with SWI-Prolog, so its updates arrive with the system package. The browser tests add one pinned development dependency, `playwright-core`, which is never deployed.
 
 ## Verification
 
-- 160 Prolog unit and HTTP tests pass locally and in the pinned SWI-Prolog 9.2.9 image used by CI.
+- 162 Prolog unit and HTTP tests pass locally and in the pinned SWI-Prolog 9.2.9 image used by CI.
 - 28 random audits give the same findings, scores, and shortest attack path in the browser engine and in Prolog.
-- 20 browser scenarios (10 flows at desktop and mobile width) pass under the production Content Security Policy. They were run by hand and are not part of CI.
+- 22 browser scenarios (11 flows at desktop and mobile width) pass under the production Content Security Policy, locally and in CI.
